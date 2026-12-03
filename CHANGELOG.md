@@ -8,6 +8,54 @@ This file holds released versions only; there is no Unreleased section. New entr
 [`changelog.d/`](changelog.d/README.md), one file per change, and `tools/release.sh prepare X.Y.Z`
 gathers them into a `## [X.Y.Z] - YYYY-MM-DD` section when a release is made.
 
+## [0.1.3] - 2026-12-03
+
+### Added
+
+- npm package `@cosmic-chimps/speckit-atlas`: installs the headless `speckit-atlas` CLI and the
+  `speckit-atlas-mcp` server (`npm i -g @cosmic-chimps/speckit-atlas`). Build the tarball locally
+  with `npm run pack:npm`.
+- CLI: `--no-spec-to-code` turns off the spec → code layer (source-file references), which was
+  on with no way to disable it. With it, spec nodes carry no `codeReferences` and
+  `specs-for-file` finds no matches. `--spec-to-code` is still accepted and does nothing.
+- MCP: the tool option descriptions now say which relationship kinds are on by default
+  (`slugMentions`, `sharedEntities`, `specToCode`) and `atlas_check` lists its known rules.
+- **Spec status checks** (CLI and MCP): `check --rule` now takes `status-present`,
+  `status-matches-tasks`, `unique-numbers` and `has-tasks`, a comma-separated list, or `all` (every
+  rule except `no-orphans`). Atlas derives the status each spec's `tasks.md` implies (`Draft`,
+  `In progress`, `Held` for open tasks all marked `[HELD]`, `Implemented`) and reports each spec
+  whose `**Status**:` line disagrees, with the status it expects. Legacy words (`Done`, `Shipped`,
+  `Complete`) are read as `Completed` and reported as such. The result gains a `details` list, and
+  a multi-rule run adds per-rule `results`. See the new "Spec status" page.
+- **`speckit-atlas fix-status [spec-id ...]`** (CLI only): prints a unified diff that makes Status
+  lines match `tasks.md`. Atlas never writes a file: you apply the diff with
+  `speckit-atlas fix-status | git apply` from the repository root. It never writes `Completed` and
+  never changes a `Completed` spec; it reports those on stderr instead.
+- Specs in a `<name>.spec.md` file (made by some companion tools) are now read: Atlas used to miss
+  their title and Status when a folder had no `spec.md`. With several `*.spec.md` files and no
+  `spec.md`, it uses none and warns (`ambiguous-spec-file`). Spec nodes carry a `specFile` path.
+- A status written inline in the spec's header, on a line that also holds other metadata (for
+  example `**Created**: 2026-11-26 · **Status**: Draft`), is now read. It used to look like a
+  missing status. The checks say "(inline status)", and `fix-status` reports a wrong one on stderr
+  instead of rewriting a line that holds other metadata.
+
+### Changed
+
+- Agent-query noise fixes (CLI and MCP): bare-number edges are now **opt-in** (`--bare-numbers`)
+  for the CLI and MCP server, so they no longer add spurious links by default. `spec` and
+  `specs-for-file` return only the warnings relevant to the requested spec or file. `status`
+  groups specs by the leading status word. Piped CLI output larger than 64 KB is no longer
+  truncated.
+- CLI and MCP: `check` with a rule it does not know now **fails** instead of passing. The CLI
+  prints `Unknown rule "<name>". Known rules: no-orphans` to stderr and exits 2; the MCP
+  `atlas_check` tool returns an error result with the same message. A typo in a CI gate can no
+  longer pass silently.
+- Docs: the README no longer calls "SpecKit Atlas" a placeholder name, and its release section
+  now describes the Release workflow instead of manual packaging and publishing. The CLI and MCP
+  docs describe the new flag, option and `check` behavior.
+- The `status` summary groups by the status word: `In Progress` and `in-progress` are one group
+  (`In progress`), and `Done` counts as `Completed`.
+
 ## [0.1.2] - 2026-07-24
 
 ### Added
