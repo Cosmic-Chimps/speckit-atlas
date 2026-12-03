@@ -1,5 +1,7 @@
 # Contract: Edge Heuristics (documented per Principle II)
 
+> **Note (2026-12-03):** The Default column below is out of date. In the map every tier is now ON by default, including `bare-number` and the spec→code layer; the CLI and MCP server turn only `bare-number` OFF by default (opt-in). Spec→code is no longer a `spec-code` edge: it is the optional `codeReferences` list on each spec node, and it is ON by default. A `bare-number` edge's weight is its mention count, not 1. Current behaviour: https://cosmic-chimps.github.io/speckit-atlas/relationships/ and `src/core/graph/options.ts` (map defaults), `src/platform/runQuery.ts` (CLI/MCP defaults).
+
 The constitution requires that every heuristic which can produce false relations be
 **individually documented and toggleable**. This is that documentation. Each entry
 defines the signal, its tier, weight, default state, toggle, and known failure modes

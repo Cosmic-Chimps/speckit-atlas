@@ -1,5 +1,7 @@
 # Contract: CLI (`speckit-atlas`)
 
+> **Note (2026-12-03):** The usage below lacks the `specs-for-file <path>` command (feature 013). `--no-spec-to-code` now turns the spec→code layer off (it is on by default; `--spec-to-code` is accepted but a no-op), and with it `specs-for-file` finds no matches. `check` with an unknown `--rule` now exits 2 with `Unknown rule "<x>". Known rules: no-orphans` on stderr, rather than passing. `--bare-numbers` remains opt-in, as the heuristic-flags paragraph below says. Current behaviour: https://cosmic-chimps.github.io/speckit-atlas/cli/ and `src/cli/main.ts`.
+
 A headless Node command (`dist/cli.js`, bin `speckit-atlas`) over the shared core +
 `node:fs` read-only scan. JSON by default; optional human text. Read-only, offline.
 

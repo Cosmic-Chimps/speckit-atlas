@@ -70,6 +70,11 @@ export interface CheckResult {
   readonly rule: string;
   readonly ok: boolean;
   readonly violations: readonly string[];
+  /**
+   * Set only when the check could not be evaluated (an unknown `rule`); then `ok` is `false`
+   * (fail closed) and `violations` is empty. Absent for a rule that ran.
+   */
+  readonly error?: string;
 }
 
 /** The versioned, machine-readable envelope every query returns. */

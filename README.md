@@ -1,8 +1,5 @@
 # SpecKit Atlas
 
-> "SpecKit Atlas" is a placeholder — confirm availability on the
-> VS Code Marketplace and Open VSX and rename before publishing.
-
 A VS Code extension that reads [GitHub Spec Kit](https://github.com/github/spec-kit)
 repositories and renders the relationships between specs — dependencies,
 cross-references, and shared data-model entities — alongside implementation status.
@@ -14,7 +11,7 @@ Documentation: <https://cosmic-chimps.github.io/speckit-atlas/> (built from [`do
 This repository currently contains:
 
 - **`001-extension-scaffold`** — an installable skeleton that activates lazily in a
-  Spec Kit workspace and shows a placeholder Map view.
+  Spec Kit workspace and shows a welcome Map view.
 - **`002-spec-graph-model`** — the pure headless model that turns a project into a
   spec-relationship graph (nodes per feature + inferred, tiered, toggleable edges),
   populating `MapViewModel.graph`.
@@ -25,7 +22,8 @@ This repository currently contains:
 - **`004-agent-query-surface`** — a headless **CLI** (`speckit-atlas`) and local **MCP
   server** (`speckit-atlas-mcp`) over the same core, so agents and CI can query the graph
   (relationships, status, orphans, a `no-orphans` check) without the editor. Versioned
-  JSON output, read-only, offline. Ships via npm; excluded from the `.vsix`.
+  JSON output, read-only, offline. The CLI ships via npm only; the MCP server is also bundled
+  in the `.vsix` (see 007).
 - **`006-persist-map-layout`** — the map **remembers its arrangement**. Node positions and
   the viewport are saved as you drag or as the layout settles, and restored when you close
   and reopen the Map tab (and across editor restarts). New specs slot in without scrambling
@@ -56,6 +54,9 @@ speckit-atlas spec 001-foo --root .          # a spec's relationships
 speckit-atlas status --root . --format text  # human-readable summary
 speckit-atlas check --rule no-orphans        # exit 1 if any spec is orphaned (CI gate)
 ```
+
+An unknown `--rule` is a usage error (exit 2). `--no-spec-to-code` turns off the spec → code
+layer; see the [CLI docs](https://cosmic-chimps.github.io/speckit-atlas/cli/).
 
 Install the CLI and MCP server from npm (no editor needed):
 
@@ -157,15 +158,19 @@ npm run test:integration # editor integration (downloads VS Code; needs a displa
 Press **F5** to launch the Extension Development Host against
 `fixtures/vanilla-speckit`.
 
-## Package
+## Release
+
+Releases are made by the **Release** workflow: Actions → Release → Run workflow → version
+`X.Y.Z`. It builds the `.vsix` and the npm tarball and publishes to npm, the VS Code Marketplace
+and Open VSX. Release notes come from the fragments in [`changelog.d/`](./changelog.d), described
+in [`changelog.d/README.md`](./changelog.d/README.md). Docs: <https://cosmic-chimps.github.io/speckit-atlas/>.
+
+To build locally:
 
 ```bash
-npm run package      # @vscode/vsce → *.vsix
-npm run pack:npm     # headless CLI + MCP server → out/*.tgz (@cosmic-chimps/speckit-atlas)
+npm run package      # the .vsix
+npm run pack:npm     # the npm tarball (CLI + MCP server) → out/*.tgz
 ```
-
-Set a real `publisher` in `package.json` first. Publish to both the VS Code
-Marketplace and Open VSX.
 
 ## Minimum editor version
 

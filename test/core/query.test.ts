@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  formatText,
   getGraph,
   orphans,
   runCheck,
@@ -106,7 +107,7 @@ test("Q-4: orphans = specs with no incident edge, sorted", () => {
   assert.deepEqual(orphans(G, { projectId: "P1" }).orphans, ["c"]);
 });
 
-test("Q-5: runCheck no-orphans; unknown rule fails open", () => {
+test("Q-5: runCheck no-orphans; unknown rule fails closed", () => {
   const r = runCheck(G, "no-orphans");
   assert.equal(r.ok, false);
   assert.deepEqual(r.violations, ["c", "x"]);
@@ -115,7 +116,21 @@ test("Q-5: runCheck no-orphans; unknown rule fails open", () => {
     "no-orphans",
   );
   assert.equal(clean.ok, true);
-  assert.equal(runCheck(G, "bogus-rule").ok, true); // fails open, documented
+  assert.equal(clean.error, undefined);
+  // Unknown rule fails closed, never throws.
+  assert.deepEqual(runCheck(G, "bogus-rule"), {
+    rule: "bogus-rule",
+    ok: false,
+    violations: [],
+    error: 'Unknown rule "bogus-rule". Known rules: no-orphans',
+  });
+});
+
+test("Q-5b: formatText prints the check error for an unknown rule", () => {
+  const out = formatText(toEnvelope("check", runCheck(G, "bogus-rule"), []));
+  assert.match(out, /check "bogus-rule": FAIL/);
+  assert.match(out, /error: Unknown rule "bogus-rule"\. Known rules: no-orphans/);
+  assert.doesNotMatch(formatText(toEnvelope("check", runCheck(G, "no-orphans"), [])), /error:/);
 });
 
 test("Q-6: envelope is versioned, deterministic, JSON round-trips", () => {

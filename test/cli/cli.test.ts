@@ -29,14 +29,15 @@ const agentNoise = path.join(repo, "fixtures", "graph", "agent-noise");
 interface RunOut {
   status: number;
   stdout: string;
+  stderr: string;
 }
 function run(args: string[]): RunOut {
   try {
     const stdout = execFileSync("node", [CLI, ...args], { encoding: "utf8" });
-    return { status: 0, stdout };
+    return { status: 0, stdout, stderr: "" };
   } catch (err) {
-    const e = err as { status?: number; stdout?: string };
-    return { status: e.status ?? 1, stdout: e.stdout ?? "" };
+    const e = err as { status?: number; stdout?: string; stderr?: string };
+    return { status: e.status ?? 1, stdout: e.stdout ?? "", stderr: e.stderr ?? "" };
   }
 }
 function json(args: string[]): { status: number; env: QueryResult } {
@@ -130,6 +131,40 @@ test("CLI-4: check exits 1 on orphans, 0 on a clean repo", () => {
   assert.ok((JSON.parse(bad.stdout).data as CheckResult).violations.length >= 1);
   const good = run(["check", "--rule", "no-orphans", "--root", demo]);
   assert.equal(good.status, 0);
+});
+
+test("CLI-16: check with an unknown --rule is a usage error (exit 2, message on stderr)", () => {
+  const bad = run(["check", "--rule", "nope", "--root", demo]);
+  assert.equal(bad.status, 2);
+  assert.equal(bad.stdout, "");
+  assert.match(bad.stderr, /^Unknown rule "nope"\. Known rules: no-orphans\n/);
+  assert.match(bad.stderr, /speckit-atlas <command>/);
+  // The known rule still works.
+  assert.equal(run(["check", "--rule", "no-orphans", "--root", demo]).status, 0);
+});
+
+test("CLI-17: --no-spec-to-code removes codeReferences and specs-for-file matches; default keeps them", () => {
+  const codeRefs = (args: string[]): number =>
+    (json(["graph", "--root", agentNoise, ...args]).env.data as WorkspaceGraph).projects
+      .flatMap((p) => p.nodes)
+      .filter((n) => n.codeReferences !== undefined).length;
+  const matches = (args: string[]): number =>
+    (json(["specs-for-file", "src/a.ts", "--root", agentNoise, ...args]).env.data as SpecsForFile)
+      .matches.length;
+
+  assert.ok(codeRefs([]) > 0, "default: spec nodes carry codeReferences");
+  assert.equal(matches([]), 1);
+
+  assert.equal(codeRefs(["--no-spec-to-code"]), 0);
+  const off = json(["specs-for-file", "src/a.ts", "--root", agentNoise, "--no-spec-to-code"]);
+  assert.equal(off.status, 0);
+  assert.deepEqual((off.env.data as SpecsForFile).matches, []);
+  assert.equal(matches(["--no-spec-to-code"]), 0);
+
+  // --spec-to-code stays accepted as a (now redundant) opt-in.
+  const compat = run(["graph", "--root", agentNoise, "--spec-to-code"]);
+  assert.equal(compat.status, 0);
+  assert.equal(codeRefs(["--spec-to-code"]), codeRefs([]));
 });
 
 test("CLI-5: --format text renders human output", () => {

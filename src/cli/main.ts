@@ -1,12 +1,20 @@
 import { parseArgs } from "node:util";
-import { formatText, type GraphOptions, type QueryKind } from "../core/index.js";
+import {
+  formatText,
+  KNOWN_CHECK_RULES,
+  unknownRuleMessage,
+  type GraphOptions,
+  type QueryKind,
+} from "../core/index.js";
 import { runQuery } from "../platform/runQuery.js";
 
 /**
  * `speckit-atlas` — headless CLI over the shared core + read-only node:fs scan.
- * JSON by default (the contract); `--format text` for humans. `check` exits 1 on failure.
+ * JSON by default (the contract); `--format text` for humans. `check` exits 1 on failure; usage
+ * errors (including an unknown `--rule`) exit 2.
  * Read-only, offline, no telemetry.
  */
+const RULES = KNOWN_CHECK_RULES.join(", ");
 const USAGE = `speckit-atlas <command> [options]
 
 commands:
@@ -15,16 +23,19 @@ commands:
   specs-for-file <path>     which spec(s) reference a source file (reverse traceability)
   status                    implementation-status / completeness summary
   orphans                   isolated specs
-  check [--rule no-orphans] evaluate a rule; exit 1 on failure
+  check [--rule no-orphans] evaluate a rule; exit 1 on failure, exit 2 on an unknown rule
 
 options:
   --root <dir>              workspace root (default: cwd)
   --project <id>            scope to one project
   --format json|text        output format (default: json)
-  --rule <name>             check rule (default: no-orphans)
-  heuristics: --no-slug-mentions --no-shared-entities --bare-numbers --spec-to-code
-    (--bare-numbers is OFF by default: opt-in risky tier that links specs mentioning a bare
-     feature number; slug-mentions and shared-entities are ON by default)
+  --rule <name>             check rule (default: no-orphans; known rules: ${RULES})
+  heuristics, on by default (turn off): --no-slug-mentions --no-shared-entities --no-spec-to-code
+  heuristics, off by default (opt in):   --bare-numbers
+    --bare-numbers is the risky tier that links specs mentioning a bare feature number.
+    --no-spec-to-code drops the spec -> code layer, so specs-for-file finds no matches.
+    --slug-mentions, --shared-entities and --spec-to-code are accepted for compatibility
+    (they are already on).
 `;
 
 export function run(argv: readonly string[]): number {
@@ -44,6 +55,7 @@ export function run(argv: readonly string[]): number {
         "no-shared-entities": { type: "boolean" },
         "bare-numbers": { type: "boolean" },
         "spec-to-code": { type: "boolean" },
+        "no-spec-to-code": { type: "boolean" },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -81,6 +93,11 @@ export function run(argv: readonly string[]): number {
     return 2;
   }
 
+  if (kind === "check" && !(KNOWN_CHECK_RULES as readonly string[]).includes(values.rule ?? "")) {
+    process.stderr.write(`${unknownRuleMessage(values.rule ?? "")}\n\n${USAGE}`);
+    return 2;
+  }
+
   const options: Partial<GraphOptions> = {
     ...(values["no-slug-mentions"] ? { slugMentions: false } : {}),
     ...(values["slug-mentions"] ? { slugMentions: true } : {}),
@@ -88,6 +105,7 @@ export function run(argv: readonly string[]): number {
     ...(values["shared-entities"] ? { sharedEntities: true } : {}),
     ...(values["bare-numbers"] ? { bareNumbers: true } : {}),
     ...(values["spec-to-code"] ? { specToCode: true } : {}),
+    ...(values["no-spec-to-code"] ? { specToCode: false } : {}),
   };
 
   const result = runQuery({

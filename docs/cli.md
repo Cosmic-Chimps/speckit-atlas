@@ -43,7 +43,12 @@ count:
 | `--no-slug-mentions`   | Leave out slug-mention lines (on by default).                      |
 | `--no-shared-entities` | Leave out shared-entity lines (on by default).                     |
 | `--bare-numbers`       | Turn on the risky bare-number tier. It is **off** by default here. |
-| `--spec-to-code`       | Turn on the spec → code layer.                                     |
+| `--no-spec-to-code`    | Leave out the spec → code layer (on by default).                   |
+| `--spec-to-code`       | Accepted for compatibility. It does nothing: the layer is on.      |
+
+`--no-spec-to-code` removes the source-file references from every spec, so `specs-for-file` finds
+no matches with it. For compatibility, `--slug-mentions`, `--shared-entities` and `--spec-to-code`
+are also accepted; they are already on, so they change nothing.
 
 Links are always on. `--bare-numbers` is opt-in on the command line and in the MCP server, but
 on by default on the map. The reason is on
@@ -89,5 +94,7 @@ speckit-atlas check --rule no-orphans
 ```
 
 It exits 1, and lists the violating specs, when any spec has no relationships. It exits 0 when
-none does. The only rule is `no-orphans`; a rule name it does not know passes. Usage errors, such
-as a missing `<spec-id>` or `<path>`, exit 2. Nothing else produces a non-zero exit.
+none does. The only rule is `no-orphans`. A rule name it does not know is a usage error: it prints
+`Unknown rule "<name>". Known rules: no-orphans` to stderr and exits 2, so a typo in a CI job fails
+instead of passing. Other usage errors, such as a missing `<spec-id>` or `<path>`, also exit 2.
+Nothing else produces a non-zero exit.

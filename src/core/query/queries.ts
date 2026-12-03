@@ -189,13 +189,22 @@ export function orphans(graph: WorkspaceGraph, scope?: QueryScope): Orphans {
   return { orphans: [...ids].sort((a, b) => a.localeCompare(b)) };
 }
 
-/** Supported rules. Unknown rule → ok:true (fails open) — documented, non-throwing (Q-5). */
+/** Rules `runCheck` understands. */
+export const KNOWN_CHECK_RULES = ["no-orphans"] as const;
+
+/**
+ * Supported rules. An unknown rule FAILS CLOSED: `ok: false` with an `error` naming the known
+ * rules, so a typo can never pass a CI gate. Never throws (Q-5).
+ */
 export function runCheck(graph: WorkspaceGraph, rule: string, scope?: QueryScope): CheckResult {
   if (rule === "no-orphans") {
     const violations = orphans(graph, scope).orphans;
     return { rule, ok: violations.length === 0, violations };
   }
-  return { rule, ok: true, violations: [] };
+  return { rule, ok: false, violations: [], error: unknownRuleMessage(rule) };
 }
 
-export const KNOWN_CHECK_RULES = ["no-orphans"] as const;
+/** The one message every surface (core, CLI, MCP) uses for an unknown check rule. */
+export function unknownRuleMessage(rule: string): string {
+  return `Unknown rule "${rule}". Known rules: ${KNOWN_CHECK_RULES.join(", ")}`;
+}

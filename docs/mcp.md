@@ -84,7 +84,9 @@ optional `root`, which overrides the server's own.
 
 `options` toggles the [relationship kinds](./relationships.md#the-relationship-kinds) for that
 call: `slugMentions`, `sharedEntities`, `bareNumbers` and `specToCode`, each a boolean.
-`bareNumbers` is the risky tier and is **off** unless you set it to `true`.
+`bareNumbers` is the risky tier and is **off** unless you set it to `true`. The other three are on
+unless you set them to `false`. `specToCode: false` drops the source-file references, so
+`atlas_specs_for_file` then finds no matches.
 
 ## What comes back
 
@@ -92,7 +94,9 @@ Each tool returns the same versioned JSON envelope as the command line, for the 
 `schemaVersion`, `kind`, `data` and `warnings`. It is deterministic.
 
 - An unknown `specId` is a normal result with `found: false`, not an error.
-- `atlas_check` does not stop the server. An agent reads `ok` and decides what to do.
+- `atlas_check` does not stop the server. An agent reads `ok` and decides what to do. The only
+  rule is `no-orphans`; an unknown `rule` returns an error result (`isError: true`) with the text
+  `Unknown rule "<name>". Known rules: no-orphans`, so a typo never reads as a pass.
 - A malformed workspace gives results with `warnings`, and a bad tool call returns an error result
   without crashing the server.
 - `atlas_spec_relationships` and `atlas_specs_for_file` carry only the warnings that concern the

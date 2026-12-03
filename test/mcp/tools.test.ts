@@ -101,6 +101,61 @@ test("MCP-4: atlas_check returns { ok, violations } without exiting the server",
   });
 });
 
+test("MCP-7: atlas_check with an unknown rule is an isError result; server stays up", async () => {
+  await withClient(demo, async (c) => {
+    const res = (await c.callTool({ name: "atlas_check", arguments: { rule: "nope" } })) as {
+      isError?: boolean;
+      content: { type: string; text: string }[];
+    };
+    assert.equal(res.isError, true);
+    assert.equal(res.content[0].text, 'Unknown rule "nope". Known rules: no-orphans');
+    // The schema documents the known rules for the client.
+    const check = (await c.listTools()).tools.find((t) => t.name === "atlas_check");
+    const rule = (check?.inputSchema.properties as Record<string, { description?: string }>).rule;
+    assert.match(rule.description ?? "", /no-orphans/);
+    // The known rule and the server are unaffected.
+    const ok = envelope(
+      await c.callTool({ name: "atlas_check", arguments: { rule: "no-orphans" } }),
+    );
+    assert.equal((ok.data as CheckResult).ok, true);
+  });
+});
+
+test("MCP-8: options.specToCode:false drops codeReferences and specs_for_file matches", async () => {
+  await withClient(agentNoise, async (c) => {
+    const refs = (env: QueryResult): number =>
+      (env.data as WorkspaceGraph).projects
+        .flatMap((p) => p.nodes)
+        .filter((n) => n.codeReferences !== undefined).length;
+    const matches = async (options?: object): Promise<number> =>
+      (
+        envelope(
+          await c.callTool({
+            name: "atlas_specs_for_file",
+            arguments: { path: "src/a.ts", ...(options ? { options } : {}) },
+          }),
+        ).data as SpecsForFile
+      ).matches.length;
+
+    assert.ok(refs(envelope(await c.callTool({ name: "atlas_graph", arguments: {} }))) > 0);
+    assert.equal(await matches(), 1);
+
+    const off = { specToCode: false };
+    const g = envelope(await c.callTool({ name: "atlas_graph", arguments: { options: off } }));
+    assert.equal(refs(g), 0);
+    assert.equal(await matches(off), 0);
+
+    const tools = (await c.listTools()).tools;
+    const opt = tools[0].inputSchema.properties as Record<
+      string,
+      { properties: Record<string, { description?: string }> }
+    >;
+    assert.match(opt.options.properties.specToCode.description ?? "", /Default true/);
+    assert.match(opt.options.properties.slugMentions.description ?? "", /Default true/);
+    assert.match(opt.options.properties.sharedEntities.description ?? "", /Default true/);
+  });
+});
+
 test("MCP-6: bare-number edges are opt-in; spec warnings are relevance-filtered", async () => {
   await withClient(agentNoise, async (c) => {
     const bare = (env: QueryResult): number =>

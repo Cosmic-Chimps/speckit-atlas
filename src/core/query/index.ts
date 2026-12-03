@@ -21,6 +21,7 @@ export {
   orphans,
   runCheck,
   KNOWN_CHECK_RULES,
+  unknownRuleMessage,
 } from "./queries.js";
 export { warningsFor, statusGroup } from "./relevance.js";
 export { toEnvelope, sortWorkspaceGraph, sortProjectGraph } from "./envelope.js";

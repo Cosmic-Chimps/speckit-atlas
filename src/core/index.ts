@@ -62,6 +62,7 @@ export {
   orphans,
   runCheck,
   KNOWN_CHECK_RULES,
+  unknownRuleMessage,
   warningsFor,
   statusGroup,
   toEnvelope,

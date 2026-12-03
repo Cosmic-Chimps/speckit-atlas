@@ -84,6 +84,9 @@ export function formatText(result: QueryResult): string {
     case "check": {
       const d = result.data as CheckResult;
       lines.push(`check "${d.rule}": ${d.ok ? "PASS" : "FAIL"}`);
+      if (d.error) {
+        lines.push(`  error: ${d.error}`);
+      }
       for (const v of d.violations) {
         lines.push(`  violation: ${v}`);
       }
