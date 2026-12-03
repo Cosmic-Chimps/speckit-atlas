@@ -15,7 +15,6 @@ import {
 } from "./envelope.js";
 import { statusGroup } from "./relevance.js";
 import type {
-  CheckResult,
   Orphans,
   QueryResult,
   QueryScope,
@@ -31,7 +30,7 @@ import type {
  * outputs are deterministically ordered.
  */
 
-function scopedProjects(graph: WorkspaceGraph, scope?: QueryScope): ProjectGraph[] {
+export function scopedProjects(graph: WorkspaceGraph, scope?: QueryScope): ProjectGraph[] {
   const projects = graph?.projects ?? [];
   const id = scope?.projectId ?? null;
   return id ? projects.filter((p) => p.projectId === id) : [...projects];
@@ -187,24 +186,4 @@ export function orphans(graph: WorkspaceGraph, scope?: QueryScope): Orphans {
     }
   }
   return { orphans: [...ids].sort((a, b) => a.localeCompare(b)) };
-}
-
-/** Rules `runCheck` understands. */
-export const KNOWN_CHECK_RULES = ["no-orphans"] as const;
-
-/**
- * Supported rules. An unknown rule FAILS CLOSED: `ok: false` with an `error` naming the known
- * rules, so a typo can never pass a CI gate. Never throws (Q-5).
- */
-export function runCheck(graph: WorkspaceGraph, rule: string, scope?: QueryScope): CheckResult {
-  if (rule === "no-orphans") {
-    const violations = orphans(graph, scope).orphans;
-    return { rule, ok: violations.length === 0, violations };
-  }
-  return { rule, ok: false, violations: [], error: unknownRuleMessage(rule) };
-}
-
-/** The one message every surface (core, CLI, MCP) uses for an unknown check rule. */
-export function unknownRuleMessage(rule: string): string {
-  return `Unknown rule "${rule}". Known rules: ${KNOWN_CHECK_RULES.join(", ")}`;
 }

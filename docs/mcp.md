@@ -77,7 +77,7 @@ For a client that takes a JSON block, the same server looks like this:
 | `atlas_specs_for_file`     | `path`, `projectId?`, `options?`, `root?`   | Which specs reference a source file (reverse traceability).                                        |
 | `atlas_status_summary`     | `projectId?`, `options?`, `root?`           | An implementation-status and completeness summary.                                                 |
 | `atlas_orphans`            | `projectId?`, `options?`, `root?`           | Specs with no relationships.                                                                       |
-| `atlas_check`              | `rule?`, `projectId?`, `options?`, `root?`  | Evaluates a rule (default `no-orphans`) and returns `{ ok, violations }`.                          |
+| `atlas_check`              | `rule?`, `projectId?`, `options?`, `root?`  | Evaluates rules (default `no-orphans`) and returns `{ ok, violations, details }`.                  |
 
 `specId` and `path` are required. `path` is relative to the workspace root. Every tool accepts an
 optional `root`, which overrides the server's own.
@@ -94,9 +94,16 @@ Each tool returns the same versioned JSON envelope as the command line, for the 
 `schemaVersion`, `kind`, `data` and `warnings`. It is deterministic.
 
 - An unknown `specId` is a normal result with `found: false`, not an error.
-- `atlas_check` does not stop the server. An agent reads `ok` and decides what to do. The only
-  rule is `no-orphans`; an unknown `rule` returns an error result (`isError: true`) with the text
-  `Unknown rule "<name>". Known rules: no-orphans`, so a typo never reads as a pass.
+- `atlas_check` does not stop the server. An agent reads `ok` and decides what to do. `rule` is one
+  of `no-orphans`, `status-present`, `status-matches-tasks`, `unique-numbers` and `has-tasks`, a
+  comma-separated list of them, or `all` (every rule except `no-orphans`). The status rules are
+  explained on [Spec status](./spec-status.md). Violations read
+  `<spec-id>: <what is wrong>; expected <Status>`, and `details` has the same findings as
+  objects. An unknown `rule`, anywhere in a list, returns an error result (`isError: true`) with
+  the text `Unknown rule "<name>". Known rules: no-orphans, status-present, status-matches-tasks,
+unique-numbers, has-tasks, all`, so a typo never reads as a pass.
+- The MCP server stays read-only. There is no tool that fixes a status: `fix-status` is
+  [CLI-only](./cli.md#fix-statuses), and even there it only prints a diff for you to apply.
 - A malformed workspace gives results with `warnings`, and a bad tool call returns an error result
   without crashing the server.
 - `atlas_spec_relationships` and `atlas_specs_for_file` carry only the warnings that concern the

@@ -3,6 +3,10 @@
 Atlas infers the lines between specs from what the specs themselves say. Each kind of signal has
 a confidence tier, so you can tell a fact from a guess, and each can be switched off.
 
+Atlas reads each feature folder's `spec.md`. A folder with no `spec.md` is read through its single
+`*.spec.md` file instead (companion tools create `<name>.spec.md`). With several `*.spec.md` files
+and no `spec.md`, it uses none and warns (`ambiguous-spec-file`).
+
 ## The relationship kinds
 
 | Kind          | Tier       | Detected when                                                                    | Map default | CLI and MCP default |

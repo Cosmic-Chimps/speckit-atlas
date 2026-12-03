@@ -30,7 +30,7 @@ export function scanRoot(root: string): ProjectSnapshot[] {
   const abs = path.resolve(root);
 
   const asProject = (dir: string): void => {
-    const features = scanFeatures(path.join(dir, "specs"));
+    const features = scanFeatures(path.join(dir, "specs"), abs);
     if (features.length > 0) {
       snapshots.push({
         projectId: pathToFileURL(dir).toString(),
@@ -51,18 +51,18 @@ export function scanRoot(root: string): ProjectSnapshot[] {
   return snapshots.filter((s) => (seen.has(s.projectId) ? false : (seen.add(s.projectId), true)));
 }
 
-function scanFeatures(specsDir: string): FeatureInput[] {
+function scanFeatures(specsDir: string, scanRootDir: string): FeatureInput[] {
   const features: FeatureInput[] = [];
   for (const entry of readDirSafe(specsDir)) {
     if (!entry.isDirectory()) {
       continue;
     }
-    features.push(scanFeature(path.join(specsDir, entry.name), entry.name));
+    features.push(scanFeature(path.join(specsDir, entry.name), entry.name, scanRootDir));
   }
   return features;
 }
 
-function scanFeature(dir: string, id: string): FeatureInput {
+function scanFeature(dir: string, id: string, scanRootDir: string): FeatureInput {
   const numberMatch = id.match(/^(\d{3})-/);
   const number = numberMatch ? numberMatch[1] : null;
 
@@ -78,15 +78,27 @@ function scanFeature(dir: string, id: string): FeatureInput {
     }
   }
 
+  // No spec.md: a companion tool's `<name>.spec.md`. List each such file (the core picks the
+  // single one, or warns when there are several) and read the content only when it is unambiguous.
+  const specAlternatives = isFile(path.join(dir, "spec.md"))
+    ? []
+    : readDirSafe(dir)
+        .filter((e) => /^.+\.spec\.md$/.test(e.name) && isFile(path.join(dir, e.name)))
+        .map((e) => e.name)
+        .sort();
+  artifacts.push(...specAlternatives);
+
   const files: Record<string, string> = {};
-  for (const fname of CONTENT_FILES) {
+  const toRead = [...CONTENT_FILES, ...(specAlternatives.length === 1 ? specAlternatives : [])];
+  for (const fname of toRead) {
     const text = readTextSafe(path.join(dir, fname));
     if (text !== null) {
       files[fname] = text;
     }
   }
 
-  return { id, number, artifacts, files };
+  const rel = path.relative(scanRootDir, dir).split(path.sep).join("/");
+  return { id, number, artifacts, files, dir: rel };
 }
 
 function readDirSafe(dir: string): fs.Dirent[] {

@@ -87,6 +87,11 @@ export function formatText(result: QueryResult): string {
       if (d.error) {
         lines.push(`  error: ${d.error}`);
       }
+      for (const r of d.results ?? []) {
+        lines.push(
+          `  rule ${r.rule}: ${r.ok ? "ok" : `${r.violations.length} violation${r.violations.length === 1 ? "" : "s"}`}`,
+        );
+      }
       for (const v of d.violations) {
         lines.push(`  violation: ${v}`);
       }

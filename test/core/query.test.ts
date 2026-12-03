@@ -107,6 +107,8 @@ test("Q-4: orphans = specs with no incident edge, sorted", () => {
   assert.deepEqual(orphans(G, { projectId: "P1" }).orphans, ["c"]);
 });
 
+const KNOWN = "no-orphans, status-present, status-matches-tasks, unique-numbers, has-tasks";
+
 test("Q-5: runCheck no-orphans; unknown rule fails closed", () => {
   const r = runCheck(G, "no-orphans");
   assert.equal(r.ok, false);
@@ -122,14 +124,14 @@ test("Q-5: runCheck no-orphans; unknown rule fails closed", () => {
     rule: "bogus-rule",
     ok: false,
     violations: [],
-    error: 'Unknown rule "bogus-rule". Known rules: no-orphans',
+    error: `Unknown rule "bogus-rule". Known rules: ${KNOWN}, all`,
   });
 });
 
 test("Q-5b: formatText prints the check error for an unknown rule", () => {
   const out = formatText(toEnvelope("check", runCheck(G, "bogus-rule"), []));
   assert.match(out, /check "bogus-rule": FAIL/);
-  assert.match(out, /error: Unknown rule "bogus-rule"\. Known rules: no-orphans/);
+  assert.match(out, /error: Unknown rule "bogus-rule"\. Known rules: no-orphans, .*has-tasks, all/);
   assert.doesNotMatch(formatText(toEnvelope("check", runCheck(G, "no-orphans"), [])), /error:/);
 });
 

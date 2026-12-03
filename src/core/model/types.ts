@@ -82,6 +82,20 @@ export interface FeatureInput {
   readonly artifacts: readonly string[];
   /** Contents of the files the adapter chose to read (e.g. "spec.md"). May be partial. */
   readonly files: Readonly<Record<string, string>>;
+  /**
+   * The feature folder's path relative to the workspace (scan) root, with `/` separators, e.g.
+   * "specs/056-x". Optional; when present the core reports the spec file's path as `specFile`.
+   * A folder with no `spec.md` and exactly one `*.spec.md` is read through that file: the adapter
+   * lists every such file name in `artifacts` and supplies the content of the single one.
+   */
+  readonly dir?: string;
+}
+
+/** Task counts parsed from tasks.md checkboxes. `held` (open tasks marked `[HELD]`) is omitted when 0. */
+export interface TaskCompletion {
+  readonly done: number;
+  readonly total: number;
+  readonly held?: number;
 }
 
 /** A Spec Kit project (one `.specify` root) and its features. Input to the core. */
@@ -110,8 +124,12 @@ export interface FeatureFacts {
   readonly number: string | null;
   readonly title: string;
   readonly status: string | null;
-  readonly taskCompletion: { readonly done: number; readonly total: number } | null;
+  readonly taskCompletion: TaskCompletion | null;
   readonly completeness: ArtifactPresence;
+  /** Workspace-relative path of the spec file that was read (`spec.md` or `<name>.spec.md`). */
+  readonly specFile?: string;
+  /** True when the status was read from inside a header metadata line, not a line of its own. */
+  readonly statusInline?: true;
   readonly references: readonly Reference[];
   readonly warnings: readonly Warning[];
   /**
@@ -128,8 +146,15 @@ export interface SpecNode {
   readonly projectId: string;
   readonly title: string;
   readonly status: string | null;
-  readonly taskCompletion: { readonly done: number; readonly total: number } | null;
+  readonly taskCompletion: TaskCompletion | null;
   readonly completeness: ArtifactPresence;
+  /**
+   * Workspace-relative path of the spec file that was read (`spec.md` or `<name>.spec.md`);
+   * absent when the feature has no usable spec file or the adapter gave no `dir`.
+   */
+  readonly specFile?: string;
+  /** True when the status was read from inside a header metadata line, not a line of its own. */
+  readonly statusInline?: true;
   /** Source files/code types this spec references — present only when specToCode is on. */
   readonly codeReferences?: readonly string[];
   readonly warnings: readonly Warning[];

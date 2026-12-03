@@ -23,6 +23,7 @@ export type {
   ProjectGraph,
   WorkspaceGraph,
   GraphOptions,
+  TaskCompletion,
 } from "./model/types.js";
 
 export {
@@ -34,6 +35,8 @@ export {
 export { buildMapViewModel } from "./model/viewModel.js";
 export {
   parseFeature,
+  extractStatus,
+  findStatus,
   buildProjectGraph,
   buildWorkspaceGraph,
   DEFAULT_GRAPH_OPTIONS,
@@ -48,6 +51,11 @@ export type {
   StatusSummary,
   Orphans,
   CheckResult,
+  CheckDetail,
+  CheckRuleName,
+  StatusWord,
+  ParsedStatus,
+  StatusFixPlan,
   MatchKind,
   RelatedSpec,
   SpecsForFile,
@@ -61,8 +69,16 @@ export {
   statusSummary,
   orphans,
   runCheck,
+  resolveCheckRules,
   KNOWN_CHECK_RULES,
+  CHECK_ALL_RULES,
   unknownRuleMessage,
+  STATUS_WORDS,
+  parseStatusLine,
+  deriveStatus,
+  isPastDraft,
+  planStatusFix,
+  unifiedDiff,
   warningsFor,
   statusGroup,
   toEnvelope,

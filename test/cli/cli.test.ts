@@ -137,7 +137,10 @@ test("CLI-16: check with an unknown --rule is a usage error (exit 2, message on 
   const bad = run(["check", "--rule", "nope", "--root", demo]);
   assert.equal(bad.status, 2);
   assert.equal(bad.stdout, "");
-  assert.match(bad.stderr, /^Unknown rule "nope"\. Known rules: no-orphans\n/);
+  assert.match(
+    bad.stderr,
+    /^Unknown rule "nope"\. Known rules: no-orphans, status-present, status-matches-tasks, unique-numbers, has-tasks, all\n/,
+  );
   assert.match(bad.stderr, /speckit-atlas <command>/);
   // The known rule still works.
   assert.equal(run(["check", "--rule", "no-orphans", "--root", demo]).status, 0);
@@ -253,7 +256,7 @@ test("CLI-15: status groups by leading status word with sorted keys", () => {
     Completed: 1,
     Draft: 2,
     Implemented: 1,
-    "In Progress": 1,
+    "In progress": 1,
   });
   assert.equal(
     s.perSpec.find((r) => r.id === "002-b")?.status,

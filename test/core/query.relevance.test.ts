@@ -41,7 +41,7 @@ test("R-2: warningsFor keeps attributed matches and unattributed warnings only",
   assert.deepEqual(warningsFor(all, []), [global]);
 });
 
-test("R-3: statusGroup takes the leading status word, title-cased", () => {
+test("R-3: statusGroup groups by the canonical status word, else the leading word, title-cased", () => {
   const cases: [string | null, string][] = [
     ["Completed (2026-09-03) — 73/73 tasks; …", "Completed"],
     ["Draft, amended 2026-09-28 (…)", "Draft"],
@@ -51,12 +51,15 @@ test("R-3: statusGroup takes the leading status word, title-cased", () => {
     ["DRAFT", "Draft"],
     ["draft", "Draft"],
     ["**Draft**", "Draft"],
-    ["_Done_ - ok", "Done"],
+    ["_Done_ - ok", "Completed"],
     ["`Active`", "Active"],
-    ["Done.", "Done"],
-    ["Done: shipped", "Done"],
-    ["In Progress", "In Progress"],
-    ["in-progress (wip)", "In Progress"],
+    ["Done.", "Completed"],
+    ["Done: shipped", "Completed"],
+    ["In Progress", "In progress"],
+    ["in-progress (wip)", "In progress"],
+    ["Shipped", "Completed"],
+    ["Complete", "Completed"],
+    ["HELD — upstream", "Held"],
     ["IN   REVIEW", "In Review"],
     ["On Hold — waiting", "On Hold"],
     ["not started", "Not Started"],
@@ -110,12 +113,12 @@ test("R-4: statusSummary groups by leading word, sorted keys, perSpec keeps the 
     ],
   };
   const s = statusSummary(graph);
-  assert.deepEqual(s.aggregate.byStatus, { "(none)": 1, Completed: 2, Draft: 2, "In Progress": 1 });
+  assert.deepEqual(s.aggregate.byStatus, { "(none)": 1, Completed: 2, Draft: 2, "In progress": 1 });
   assert.deepEqual(Object.keys(s.aggregate.byStatus), [
     "(none)",
     "Completed",
     "Draft",
-    "In Progress",
+    "In progress",
   ]);
   assert.equal(s.perSpec.find((r) => r.id === "a")?.status, "Draft, amended 2026-09-28 (…)");
   assert.equal(s.perSpec.find((r) => r.id === "f")?.status, null);

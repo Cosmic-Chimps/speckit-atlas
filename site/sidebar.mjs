@@ -19,6 +19,7 @@ export const sidebar = [
     items: [
       { label: "The map", slug: "map" },
       { label: "How relationships are detected", slug: "relationships" },
+      { label: "Spec status", slug: "spec-status" },
     ],
   },
   {

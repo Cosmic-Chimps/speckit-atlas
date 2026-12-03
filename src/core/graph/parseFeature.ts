@@ -1,5 +1,6 @@
 import type {
   ArtifactPresence,
+  TaskCompletion,
   FeatureFacts,
   FeatureInput,
   Reference,
@@ -11,6 +12,7 @@ import {
   extractEntities,
   extractLinks,
 } from "./heuristics.js";
+import { findStatus } from "./statusLine.js";
 
 /**
  * Parse ONE feature into node attributes + unresolved outbound references. Pure and
@@ -28,24 +30,45 @@ export function parseFeature(input: FeatureInput): FeatureFacts {
     ? input.artifacts.filter((a): a is string => typeof a === "string")
     : [];
 
-  const completeness = toCompleteness(artifacts);
+  // Spec file resolution: spec.md, else the single <name>.spec.md, else none (+ a warning).
+  const resolved = resolveSpecFile(files, artifacts);
+  if (resolved.ambiguous.length > 1) {
+    warnings.push({
+      code: "ambiguous-spec-file",
+      message: `Feature "${id}" has no spec.md and several *.spec.md files (${resolved.ambiguous.join(", ")}); none was used.`,
+      featureId: id,
+    });
+  }
+  const base = toCompleteness(artifacts);
+  // A plain spec.md keeps the artifact-list answer (unchanged); a <name>.spec.md also counts.
+  const completeness: ArtifactPresence = {
+    ...base,
+    spec: resolved.name === "spec.md" ? base.spec : resolved.name !== null,
+  };
+  let specFile: string | undefined;
+  if (resolved.name !== null && typeof input?.dir === "string" && input.dir !== "") {
+    specFile = `${input.dir.replace(/\\/g, "/").replace(/\/+$/, "")}/${resolved.name}`;
+  }
 
   let title = id;
   let status: string | null = null;
-  let taskCompletion: { done: number; total: number } | null = null;
+  let statusInline = false;
+  let taskCompletion: TaskCompletion | null = null;
   let references: Reference[] = [];
   // Feature 009: the scannable text buildProjectGraph uses for sibling-aware slug matching.
   let mentionText = "";
 
   try {
-    const spec = fileByName(files, "spec.md");
+    const spec = resolved.name !== null ? fileByName(files, resolved.name) : "";
     const tasks = fileByName(files, "tasks.md");
     const dataModel = fileByName(files, "data-model.md");
     const allText = Object.values(files).join("\n");
     mentionText = allText;
 
     title = extractTitle(spec) ?? id;
-    status = extractStatus(spec);
+    const found = findStatus(spec);
+    status = found ? found.value : null;
+    statusInline = found?.inline === true;
     taskCompletion = extractTaskCompletion(tasks);
 
     // Slug-mention edges are produced sibling-aware in buildProjectGraph (feature 009),
@@ -71,10 +94,46 @@ export function parseFeature(input: FeatureInput): FeatureFacts {
     status,
     taskCompletion,
     completeness,
+    ...(specFile !== undefined ? { specFile } : {}),
+    ...(statusInline ? { statusInline: true as const } : {}),
     references,
     warnings,
     mentionText,
   };
+}
+
+/** Last path segment of an adapter file key or artifact name. */
+function baseName(key: string): string {
+  return key.replace(/\\/g, "/").split("/").pop() ?? key;
+}
+
+/**
+ * Which file is this feature's spec? `spec.md` when present; otherwise the single `<name>.spec.md`
+ * (created by companion tools); with several of those, none (`ambiguous` lists them, sorted).
+ * Candidates come from the file keys and from artifact names (`x.spec.md` or `x.spec`).
+ */
+function resolveSpecFile(
+  files: Record<string, string>,
+  artifacts: readonly string[],
+): { name: string | null; ambiguous: string[] } {
+  const hasPlain =
+    Object.keys(files).some((k) => baseName(k) === "spec.md") ||
+    artifacts.some((a) => a.toLowerCase().replace(/\.md$/, "") === "spec");
+  if (hasPlain) {
+    return { name: "spec.md", ambiguous: [] };
+  }
+  const candidates = new Set<string>();
+  const consider = (raw: string): void => {
+    const b = baseName(raw);
+    const name = /\.spec$/.test(b) ? `${b}.md` : b;
+    if (/^.+\.spec\.md$/.test(name)) {
+      candidates.add(name);
+    }
+  };
+  Object.keys(files).forEach(consider);
+  artifacts.forEach(consider);
+  const list = [...candidates].sort();
+  return list.length === 1 ? { name: list[0], ambiguous: [] } : { name: null, ambiguous: list };
 }
 
 const ARTIFACT_KEYS: Record<keyof ArtifactPresence, string[]> = {
@@ -122,18 +181,32 @@ function extractTitle(spec: string): string | null {
   return m ? m[1].trim() : null;
 }
 
-/** Tolerant of trailing whitespace and parenthetical notes (FR-007). */
-function extractStatus(spec: string): string | null {
-  const m = spec.match(/^\s*\*\*Status\*\*:\s*(.+?)\s*$/m);
-  return m ? m[1].trim() : null;
+/** The status value: its own line, else an inline header status (see statusLine.ts). */
+export function extractStatus(spec: string): string | null {
+  return findStatus(spec)?.value ?? null;
 }
 
-function extractTaskCompletion(tasks: string): { done: number; total: number } | null {
+function extractTaskCompletion(tasks: string): TaskCompletion | null {
   if (!tasks) {
     return null;
   }
-  const done = (tasks.match(/^\s*-\s*\[[xX]\]/gm) ?? []).length;
-  const todo = (tasks.match(/^\s*-\s*\[ \]/gm) ?? []).length;
-  const total = done + todo;
-  return total === 0 ? null : { done, total };
+  let done = 0;
+  let open = 0;
+  let held = 0;
+  for (const line of tasks.split(/\r\n|\n|\r/)) {
+    if (/^\s*-\s*\[[xX]\]/.test(line)) {
+      done++;
+    } else if (/^\s*-\s*\[ \]/.test(line)) {
+      open++;
+      if (line.includes("[HELD]")) {
+        held++;
+      }
+    }
+  }
+  const total = done + open;
+  if (total === 0) {
+    return null;
+  }
+  // `held` is additive and omitted when 0 so existing outputs stay byte-identical.
+  return held > 0 ? { done, total, held } : { done, total };
 }

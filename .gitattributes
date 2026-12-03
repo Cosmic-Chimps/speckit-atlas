@@ -1,0 +1,2 @@
+# Fixtures that depend on exact bytes (CRLF, no final newline) must not be normalised.
+fixtures/graph/spec-status/** -text

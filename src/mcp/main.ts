@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { KNOWN_CHECK_RULES, unknownRuleMessage } from "../core/index.js";
+import { KNOWN_CHECK_RULES, resolveCheckRules, unknownRuleMessage } from "../core/index.js";
 import type { GraphOptions, QueryKind } from "../core/index.js";
 import { runQuery } from "../platform/runQuery.js";
 
@@ -96,13 +96,13 @@ const TOOLS: readonly ToolDef[] = [
   {
     name: "atlas_check",
     kind: "check",
-    description: `Evaluate a rule (default no-orphans); returns { ok, violations }. An unknown rule is an error (known rules: ${KNOWN_RULES}).`,
+    description: `Evaluate one rule, a comma-separated list, or "all" (every rule except no-orphans); default no-orphans. Returns { ok, violations, details } (plus per-rule results for several rules). Status rules compare each spec's **Status** with what its tasks.md implies; violations read "<spec-id>: <what is wrong>; expected <Status>". An unknown rule is an error (known rules: ${KNOWN_RULES}, all). Read-only: there is no fix tool; the CLI's fix-status prints a diff.`,
     inputSchema: {
       type: "object",
       properties: {
         rule: {
           type: "string",
-          description: `Rule to check. Known rules: ${KNOWN_RULES}. Default no-orphans.`,
+          description: `Rule(s) to check: one, a comma-separated list, or "all" (every rule except no-orphans). Known rules: ${KNOWN_RULES}, all. Default no-orphans.`,
         },
         ...COMMON,
       },
@@ -140,15 +140,14 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     rule?: string;
     options?: Partial<GraphOptions>;
   };
-  if (
-    tool.kind === "check" &&
-    args.rule !== undefined &&
-    !(KNOWN_CHECK_RULES as readonly string[]).includes(args.rule)
-  ) {
-    return {
-      isError: true,
-      content: [{ type: "text", text: unknownRuleMessage(String(args.rule)) }],
-    };
+  if (tool.kind === "check" && args.rule !== undefined) {
+    const { unknown } = resolveCheckRules(String(args.rule));
+    if (unknown.length > 0) {
+      return {
+        isError: true,
+        content: [{ type: "text", text: unknownRuleMessage(unknown[0]) }],
+      };
+    }
   }
   const result = runQuery({
     root: args.root ?? DEFAULT_ROOT,

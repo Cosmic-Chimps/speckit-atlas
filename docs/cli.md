@@ -15,16 +15,19 @@ speckit-atlas specs-for-file src/foo.ts         # which specs reference a source
 speckit-atlas status --root . --format text     # implementation-status summary
 speckit-atlas orphans --root .                  # isolated specs
 speckit-atlas check --rule no-orphans           # exit 1 if any spec is orphaned (CI gate)
+speckit-atlas check --rule all                  # the status rules (see Spec status)
+speckit-atlas fix-status | git apply            # fix Status lines; Atlas prints a diff, you apply it
 ```
 
-| Command                     | What it answers                                             |
-| --------------------------- | ----------------------------------------------------------- |
-| `graph`                     | The whole graph: all projects, or one with `--project`.     |
-| `spec <spec-id>`            | What a spec depends on and what depends on it.              |
-| `specs-for-file <path>`     | Which specs reference a source file (reverse traceability). |
-| `status`                    | An implementation-status and completeness summary.          |
-| `orphans`                   | Specs with no relationships.                                |
-| `check [--rule no-orphans]` | Evaluates a rule and exits 1 on failure.                    |
+| Command                    | What it answers                                                                              |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| `graph`                    | The whole graph: all projects, or one with `--project`.                                      |
+| `spec <spec-id>`           | What a spec depends on and what depends on it.                                               |
+| `specs-for-file <path>`    | Which specs reference a source file (reverse traceability).                                  |
+| `status`                   | An implementation-status and completeness summary.                                           |
+| `orphans`                  | Specs with no relationships.                                                                 |
+| `check [--rule <rules>]`   | Evaluates one or more rules and exits 1 on failure.                                          |
+| `fix-status [spec-id ...]` | Prints a diff that makes Status lines match `tasks.md`. It never writes; you apply the diff. |
 
 ## Options
 
@@ -33,7 +36,7 @@ speckit-atlas check --rule no-orphans           # exit 1 if any spec is orphaned
 | `--root <dir>`        | The workspace root. Default: the current directory. |
 | `--project <id>`      | Scope the answer to one project.                    |
 | `--format json\|text` | The output format. Default: `json`.                 |
-| `--rule <name>`       | The rule for `check`. Default: `no-orphans`.        |
+| `--rule <rules>`      | The rule(s) for `check`. Default: `no-orphans`.     |
 
 Heuristic flags choose which [kinds of relationship](./relationships.md#the-relationship-kinds)
 count:
@@ -73,10 +76,13 @@ it or assert on it in CI. `--format text` prints a human-readable form instead, 
 
 A few details:
 
+- Atlas reads each feature's `spec.md`; when a folder has none it reads its single `*.spec.md`
+  file, and warns (`ambiguous-spec-file`) when there are several.
 - `spec` and `specs-for-file` show only the warnings that concern the spec or file you asked
   about, plus warnings that belong to no spec in particular.
-- `status` groups specs by the leading word of their status. Each spec's row keeps its full status
-  line.
+- `status` groups specs by the status word: `In Progress`, `in-progress` and `In progress` are one
+  group, and `Done` counts as `Completed`. A word Atlas does not know groups by its own leading
+  word. Each spec's row keeps its full status line.
 - `specs-for-file` matches the exact file first and falls back to specs that name the file's
   folder only when no spec names the file. Each match is labelled `exact` or `folder`. Give the
   path relative to the workspace root.
@@ -91,10 +97,43 @@ A few details:
 
 ```bash
 speckit-atlas check --rule no-orphans
+speckit-atlas check --rule all
+speckit-atlas check --rule status-present,has-tasks
 ```
 
-It exits 1, and lists the violating specs, when any spec has no relationships. It exits 0 when
-none does. The only rule is `no-orphans`. A rule name it does not know is a usage error: it prints
-`Unknown rule "<name>". Known rules: no-orphans` to stderr and exits 2, so a typo in a CI job fails
-instead of passing. Other usage errors, such as a missing `<spec-id>` or `<path>`, also exit 2.
-Nothing else produces a non-zero exit.
+It exits 1, and lists the violating specs, when a rule fails. It exits 0 when none does. The rules:
+
+| Rule                   | Fails when                                                       |
+| ---------------------- | ---------------------------------------------------------------- |
+| `no-orphans`           | A spec has no relationships. This is the default.                |
+| `status-present`       | A spec has no spec file or no `**Status**:` line.                |
+| `status-matches-tasks` | A spec's status word disagrees with what its `tasks.md` implies. |
+| `unique-numbers`       | Two folders in a project share a feature number.                 |
+| `has-tasks`            | A spec past `Draft` has no `tasks.md`, or one with no tasks.     |
+
+`--rule` takes one rule, a comma-separated list, or `all`, which runs every rule except
+`no-orphans` (being unlinked is often fine). The status rules are explained on
+[Spec status](./spec-status.md). A rule name it does not know, anywhere in the list, is a usage
+error: it prints `Unknown rule "<name>". Known rules: no-orphans, status-present,
+status-matches-tasks, unique-numbers, has-tasks, all` to stderr and exits 2, so a typo in a CI job
+fails instead of passing. Other usage errors, such as a missing `<spec-id>` or `<path>`, also exit 2. Nothing else produces a non-zero exit.
+
+For one rule the result is `{ rule, ok, violations, details }`. A violation of a status rule reads
+`<spec-id>: <what is wrong>; expected <Status>`; `details` repeats each one as an object with
+`rule`, `specId`, `message`, `expected` and `current`. For several rules, `violations` holds all
+of them with a `[rule] ` prefix, and `results` holds one result per rule.
+
+## Fix statuses
+
+`fix-status` prints a unified diff that makes each spec's `**Status**:` line match its `tasks.md`.
+**Atlas never writes a file.** You apply the diff yourself, from the repository root:
+
+```bash
+speckit-atlas fix-status | git apply
+speckit-atlas fix-status 014-view-graph-json 015-foo    # only these specs
+```
+
+Standard output carries only the diff (paths relative to `--root`), and is empty when nothing needs
+fixing. The summary, and the specs Atlas will not change (`Completed` ones, and those with no spec
+file), go to standard error. It never writes `Completed`. See [Spec status](./spec-status.md) for
+the model and every case. An unknown spec id exits 2.

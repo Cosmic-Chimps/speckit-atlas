@@ -66,10 +66,31 @@ export interface SpecsForFile {
   readonly matches: readonly RelatedSpec[];
 }
 
+/** One structured finding of a check rule, for agents (additive; `violations` stays the contract). */
+export interface CheckDetail {
+  readonly rule: string;
+  readonly specId: string;
+  /** What is wrong, without the spec id or the expected status. */
+  readonly message: string;
+  /** The status the spec should have, when the rule can say; else null/absent. */
+  readonly expected?: string | null;
+  /** The spec's current Status value as written; null when it has none. */
+  readonly current?: string | null;
+}
+
 export interface CheckResult {
+  /** The rule input as given: one rule, a comma-separated list, or `all`. */
   readonly rule: string;
   readonly ok: boolean;
+  /**
+   * `"<spec-id>: <what is wrong>; expected <Status>"` for the status rules, bare spec ids for
+   * `no-orphans`. For a multi-rule run, every line is prefixed `"[rule] "`.
+   */
   readonly violations: readonly string[];
+  /** Structured findings, one per violation. Absent when the check could not be evaluated. */
+  readonly details?: readonly CheckDetail[];
+  /** Multi-rule runs only: the per-rule results, in run order. */
+  readonly results?: readonly CheckResult[];
   /**
    * Set only when the check could not be evaluated (an unknown `rule`); then `ok` is `false`
    * (fail closed) and `violations` is empty. Absent for a rule that ran.

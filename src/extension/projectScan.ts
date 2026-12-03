@@ -104,16 +104,35 @@ async function scanFeature(dir: vscode.Uri, id: string): Promise<FeatureInput> {
     }
   }
 
+  // No spec.md: a companion tool's `<name>.spec.md`. List each such file (the core picks the single
+  // one, or warns when there are several) and read the content only when it is unambiguous.
+  const specAlternatives = artifacts.includes("spec") ? [] : await specMdAlternatives(dir);
+  artifacts.push(...specAlternatives);
+
   // Layer 2: content — read only the files the parser needs.
   const files: Record<string, string> = {};
-  for (const fname of CONTENT_FILES) {
+  const toRead = [...CONTENT_FILES, ...(specAlternatives.length === 1 ? specAlternatives : [])];
+  for (const fname of toRead) {
     const text = await readText(vscode.Uri.joinPath(dir, fname));
     if (text !== null) {
       files[fname] = text;
     }
   }
 
-  return { id, number, artifacts, files };
+  return { id, number, artifacts, files, dir: `specs/${id}` };
+}
+
+/** The `<name>.spec.md` files directly in a feature folder, sorted (read-only listing). */
+async function specMdAlternatives(dir: vscode.Uri): Promise<string[]> {
+  try {
+    const entries = await vscode.workspace.fs.readDirectory(dir);
+    return entries
+      .filter(([name, type]) => type === vscode.FileType.File && /^.+\.spec\.md$/.test(name))
+      .map(([name]) => name)
+      .sort();
+  } catch {
+    return [];
+  }
 }
 
 async function exists(uri: vscode.Uri): Promise<boolean> {

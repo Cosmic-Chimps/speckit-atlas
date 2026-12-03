@@ -108,7 +108,10 @@ test("MCP-7: atlas_check with an unknown rule is an isError result; server stays
       content: { type: string; text: string }[];
     };
     assert.equal(res.isError, true);
-    assert.equal(res.content[0].text, 'Unknown rule "nope". Known rules: no-orphans');
+    assert.equal(
+      res.content[0].text,
+      'Unknown rule "nope". Known rules: no-orphans, status-present, status-matches-tasks, unique-numbers, has-tasks, all',
+    );
     // The schema documents the known rules for the client.
     const check = (await c.listTools()).tools.find((t) => t.name === "atlas_check");
     const rule = (check?.inputSchema.properties as Record<string, { description?: string }>).rule;
@@ -189,5 +192,85 @@ test("MCP-6: bare-number edges are opt-in; spec warnings are relevance-filtered"
     assert.ok(warnCodes(dup).includes("ambiguous-number"));
     const graph = envelope(await c.callTool({ name: "atlas_graph", arguments: {} }));
     assert.ok(warnCodes(graph).includes("ambiguous-number"));
+  });
+});
+
+const statusFixture = path.join(repo, "fixtures", "graph", "spec-status");
+
+test("MCP-9: atlas_check runs the status rules; fix-status is not an MCP tool", async () => {
+  await withClient(statusFixture, async (c) => {
+    const tools = (await c.listTools()).tools.map((t) => t.name);
+    assert.ok(!tools.some((n) => /fix/i.test(n)), "no write/fix tool");
+
+    const env = envelope(
+      await c.callTool({ name: "atlas_check", arguments: { rule: "status-matches-tasks" } }),
+    );
+    const cr = env.data as CheckResult;
+    assert.equal(cr.rule, "status-matches-tasks");
+    assert.equal(cr.ok, false);
+    assert.equal(cr.results, undefined);
+    assert.ok(
+      cr.violations.includes(
+        "001-all-ticked-draft: status is Draft but all 2 tasks are ticked; expected Implemented (or Completed once the lead accepts it)",
+      ),
+    );
+    const detail = cr.details?.find((d) => d.specId === "003-implemented-open");
+    assert.equal(detail?.expected, "In progress");
+    assert.equal(detail?.current, "Implemented — code complete");
+    assert.equal(detail?.rule, "status-matches-tasks");
+
+    const present = envelope(
+      await c.callTool({ name: "atlas_check", arguments: { rule: "status-present" } }),
+    ).data as CheckResult;
+    assert.ok(present.violations.some((v) => v.startsWith("017-no-spec-file: no spec file")));
+
+    const dup = envelope(
+      await c.callTool({ name: "atlas_check", arguments: { rule: "unique-numbers" } }),
+    ).data as CheckResult;
+    assert.deepEqual(dup.violations, [
+      "011-dup-a: feature number 011 is also used by 011-dup-b",
+      "011-dup-b: feature number 011 is also used by 011-dup-a",
+    ]);
+  });
+});
+
+test("MCP-10: atlas_check `all` and comma lists return per-rule results; unknown names are errors", async () => {
+  await withClient(statusFixture, async (c) => {
+    const all = envelope(await c.callTool({ name: "atlas_check", arguments: { rule: "all" } }))
+      .data as CheckResult;
+    assert.equal(all.rule, "all");
+    assert.equal(all.ok, false);
+    assert.deepEqual(
+      all.results?.map((r) => r.rule),
+      ["status-present", "status-matches-tasks", "unique-numbers", "has-tasks"],
+    );
+    assert.ok(all.violations.every((v) => /^\[[a-z-]+\] /.test(v)));
+    assert.ok(all.violations.some((v) => v.startsWith("[has-tasks] 010-no-tasks-implemented:")));
+    assert.ok(
+      all.violations.some((v) =>
+        v.includes("legacy word 'Done' read as Completed; the lead should write Completed"),
+      ),
+    );
+
+    const list = envelope(
+      await c.callTool({ name: "atlas_check", arguments: { rule: "has-tasks,no-orphans" } }),
+    ).data as CheckResult;
+    assert.deepEqual(
+      list.results?.map((r) => r.rule),
+      ["has-tasks", "no-orphans"],
+    );
+
+    const bad = (await c.callTool({
+      name: "atlas_check",
+      arguments: { rule: "all,nope" },
+    })) as { isError?: boolean; content: { text: string }[] };
+    assert.equal(bad.isError, true);
+    assert.match(bad.content[0].text, /^Unknown rule "nope"\. Known rules: .*, all$/);
+
+    const check = (await c.listTools()).tools.find((t) => t.name === "atlas_check");
+    assert.match(check?.description ?? "", /all/);
+    const rule = (check?.inputSchema.properties as Record<string, { description?: string }>).rule;
+    assert.match(rule.description ?? "", /status-matches-tasks/);
+    assert.match(rule.description ?? "", /all/);
   });
 });

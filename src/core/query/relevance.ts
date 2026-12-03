@@ -1,4 +1,5 @@
 import type { Warning } from "../model/types.js";
+import { parseStatusLine } from "./status.js";
 
 /**
  * Pure relevance helpers for the query layer (agent surfaces). No I/O; total; deterministic.
@@ -34,7 +35,9 @@ function titleCase(word: string): string {
 }
 
 /**
- * Group key for a free-form Status line: the leading status word, title-cased
+ * Group key for a free-form Status line. A word of the status model groups by its canonical form
+ * ("In Progress" → "In progress", "Done" → "Completed"); anything else falls back to the leading
+ * status word, title-cased
  * ("Completed (2026-09-03) — 73/73 tasks" → "Completed"). Leading markdown emphasis (`*`, `_`,
  * backticks) is stripped; the word ends at whitespace or any of `( — – - , ; : .`. Exception:
  * the common two-word statuses "In Progress", "In Review", "On Hold", "Not Started"
@@ -48,6 +51,10 @@ export function statusGroup(status: string | null): string {
   const s = status.trim().replace(/^[*_`\s]+/, "");
   if (s === "") {
     return "(none)";
+  }
+  const parsed = parseStatusLine(s);
+  if (parsed.word) {
+    return parsed.word;
   }
   const two = TWO_WORD.exec(s);
   if (two) {

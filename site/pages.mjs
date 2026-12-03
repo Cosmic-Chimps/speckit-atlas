@@ -17,6 +17,7 @@ export const pages = [
   // In the editor
   ["map", "docs/map.md"],
   ["relationships", "docs/relationships.md"],
+  ["spec-status", "docs/spec-status.md"],
 
   // For agents and CI
   ["cli", "docs/cli.md"],

@@ -7,6 +7,7 @@ export type {
   StatusSummary,
   Orphans,
   CheckResult,
+  CheckDetail,
   MatchKind,
   RelatedSpec,
   SpecsForFile,
@@ -19,10 +20,25 @@ export {
   specsForFile,
   statusSummary,
   orphans,
-  runCheck,
-  KNOWN_CHECK_RULES,
-  unknownRuleMessage,
 } from "./queries.js";
+export {
+  runCheck,
+  resolveCheckRules,
+  KNOWN_CHECK_RULES,
+  CHECK_ALL_RULES,
+  unknownRuleMessage,
+  type CheckRuleName,
+} from "./checks.js";
+export {
+  STATUS_WORDS,
+  parseStatusLine,
+  deriveStatus,
+  isPastDraft,
+  type StatusWord,
+  type ParsedStatus,
+} from "./status.js";
+export { planStatusFix, type StatusFixPlan } from "./statusFix.js";
+export { unifiedDiff } from "./diff.js";
 export { warningsFor, statusGroup } from "./relevance.js";
 export { toEnvelope, sortWorkspaceGraph, sortProjectGraph } from "./envelope.js";
 export { formatText } from "./format.js";
