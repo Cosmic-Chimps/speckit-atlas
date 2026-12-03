@@ -132,6 +132,7 @@
     "vscode:prepublish": "npm run build -- --production",
     "build": "node esbuild.js",
     "build:prod": "node esbuild.js --production",
+    "pack:npm": "node scripts/pack-npm.mjs",
     "check:size": "node esbuild.js --production && node scripts/check-bundle-size.mjs",
     "watch": "node esbuild.js --watch",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.core.json",

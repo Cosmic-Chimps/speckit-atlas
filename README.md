@@ -54,10 +54,23 @@ speckit-atlas status --root . --format text  # human-readable summary
 speckit-atlas check --rule no-orphans        # exit 1 if any spec is orphaned (CI gate)
 ```
 
+Install the CLI and MCP server from npm (no editor needed):
+
+```bash
+npm i -g @cosmic-chimps/speckit-atlas   # installs `speckit-atlas` and `speckit-atlas-mcp`
+```
+
+To build the npm tarball locally (to `out/`), run `npm run pack:npm`.
+
 MCP client config (e.g. Claude Code / Desktop):
 
 ```jsonc
-{ "speckit-atlas": { "command": "npx", "args": ["speckit-atlas-mcp", "--root", "."] } }
+{
+  "speckit-atlas": {
+    "command": "npx",
+    "args": ["-y", "-p", "@cosmic-chimps/speckit-atlas", "speckit-atlas-mcp", "--root", "."],
+  },
+}
 ```
 
 ## Connect your AI agent (feature 008)
@@ -81,7 +94,7 @@ unfamiliar Spec Kit repo.
 **How it helps.** Instead of hand-crafting a registration and hunting for the server's path,
 the extension generates the exact, copy-ready MCP registration for your chosen client, scoped
 to the current workspace, and copies it to the clipboard. Apply it once and your agent lists
-the five read-only `atlas_*` tools. The extension **writes no files** — it only generates and
+the six read-only `atlas_*` tools. The extension **writes no files** — it only generates and
 hands off the snippet — so it stays fully read-only and offline.
 
 **Set it up:**
@@ -97,7 +110,7 @@ hands off the snippet — so it stays fully read-only and offline.
 4. The registration is copied to your clipboard (and shown on screen). Apply it in your client.
 
 The generated config always targets a **real, present server**: the standalone
-`speckit-atlas-mcp` when it's installed, otherwise the extension's own bundled server by
+`speckit-atlas-mcp` when it's installed (`npm i -g @cosmic-chimps/speckit-atlas`), otherwise the extension's own bundled server by
 absolute path — so it works with nothing extra installed. Paths are correctly quoted (spaces
 and all), and in a multi-root workspace you choose the folder so the registration's `--root`
 is scoped to it. Regenerating is safe and idempotent.
@@ -145,6 +158,7 @@ Press **F5** to launch the Extension Development Host against
 
 ```bash
 npm run package      # @vscode/vsce → *.vsix
+npm run pack:npm     # headless CLI + MCP server → out/*.tgz (@cosmic-chimps/speckit-atlas)
 ```
 
 Set a real `publisher` in `package.json` first. Publish to both the VS Code

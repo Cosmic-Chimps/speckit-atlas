@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { buildWorkspaceGraph, DEFAULT_GRAPH_OPTIONS } from "../../src/core/index.js";
+import { runQuery } from "../../src/platform/runQuery.js";
+import { scanRoot } from "../../src/platform/nodeScan.js";
 import type {
   CheckResult,
   Orphans,
@@ -21,6 +24,7 @@ const demo = path.join(repo, "fixtures", "graph", "render-demo");
 const malformed = path.join(repo, "fixtures", "graph", "malformed");
 const twoProjects = path.join(repo, "fixtures", "graph", "two-projects");
 const timestamp = path.join(repo, "fixtures", "graph", "timestamp-numbering");
+const agentNoise = path.join(repo, "fixtures", "graph", "agent-noise");
 
 interface RunOut {
   status: number;
@@ -153,6 +157,73 @@ test("CLI-8: --project scopes to one project (multi-root), no cross edges", () =
   const one = json(["graph", "--root", twoProjects, "--project", pid]).env.data as ProjectGraph;
   assert.equal(one.projectId, pid); // a single ProjectGraph
   assert.equal(one.nodes.length, 1);
+});
+
+function bareEdges(env: QueryResult): number {
+  const wg = env.data as WorkspaceGraph;
+  return wg.projects.flatMap((p) => p.edges).filter((e) => e.heuristic === "bare-number").length;
+}
+
+test("CLI-13: bare-number edges are opt-in on agent surfaces (core default stays on)", () => {
+  // The core/map default is unchanged: bare numbers ON.
+  assert.equal(DEFAULT_GRAPH_OPTIONS.bareNumbers, true);
+  const direct = buildWorkspaceGraph(scanRoot(agentNoise));
+  assert.equal(
+    direct.projects.flatMap((p) => p.edges).filter((e) => e.heuristic === "bare-number").length,
+    1,
+    "buildWorkspaceGraph defaults include the bare-number edge (map UI)",
+  );
+  // runQuery (CLI/MCP): off unless explicitly requested.
+  assert.equal(bareEdges(runQuery({ root: agentNoise, kind: "graph" })), 0);
+  assert.equal(
+    bareEdges(runQuery({ root: agentNoise, kind: "graph", options: { bareNumbers: true } })),
+    1,
+  );
+  // CLI: off by default, on with --bare-numbers.
+  assert.equal(bareEdges(json(["graph", "--root", agentNoise]).env), 0);
+  assert.equal(bareEdges(json(["graph", "--root", agentNoise, "--bare-numbers"]).env), 1);
+});
+
+test("CLI-14: spec/file queries carry only relevant warnings; graph/check/status keep all", () => {
+  const ambiguous = (env: QueryResult) => env.warnings.filter((w) => w.code === "ambiguous-number");
+  // graph keeps the workspace-wide warning, with sorted featureIds.
+  const g = ambiguous(json(["graph", "--root", agentNoise]).env);
+  assert.equal(g.length, 1);
+  assert.deepEqual(g[0].featureIds, ["003-x", "003-y"]);
+  assert.equal(ambiguous(json(["check", "--root", agentNoise]).env).length, 1);
+  assert.equal(ambiguous(json(["status", "--root", agentNoise]).env).length, 1);
+  assert.equal(ambiguous(json(["orphans", "--root", agentNoise]).env).length, 1);
+
+  // spec: unrelated → omitted; one of the duplicates → included.
+  assert.equal(ambiguous(json(["spec", "001-a", "--root", agentNoise]).env).length, 0);
+  assert.equal(ambiguous(json(["spec", "003-x", "--root", agentNoise]).env).length, 1);
+  assert.equal(ambiguous(json(["spec", "003-y", "--root", agentNoise]).env).length, 1);
+
+  // file: filtered to the matched specs' ids.
+  assert.equal(ambiguous(json(["specs-for-file", "src/a.ts", "--root", agentNoise]).env).length, 0);
+  assert.equal(
+    ambiguous(json(["specs-for-file", "src/dup.ts", "--root", agentNoise]).env).length,
+    1,
+  );
+  // no matches → only unattributed warnings remain.
+  assert.equal(
+    ambiguous(json(["specs-for-file", "docs/none.ts", "--root", agentNoise]).env).length,
+    0,
+  );
+});
+
+test("CLI-15: status groups by leading status word with sorted keys", () => {
+  const s = json(["status", "--root", agentNoise]).env.data as StatusSummary;
+  assert.deepEqual(s.aggregate.byStatus, {
+    Completed: 1,
+    Draft: 2,
+    Implemented: 1,
+    "In Progress": 1,
+  });
+  assert.equal(
+    s.perSpec.find((r) => r.id === "002-b")?.status,
+    "Completed (2026-09-03) — 73/73 tasks",
+  );
 });
 
 function snapshot(root: string): Record<string, number> {

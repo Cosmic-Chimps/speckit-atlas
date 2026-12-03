@@ -29,7 +29,8 @@ confirms constitution fit. No NEEDS CLARIFICATION items remain.
 - **Decision**: The CLI parses args with Node's built-in `parseArgs` — subcommands
   `graph | spec | status | orphans | check`, flags `--root`, `--project`, `--format
   json|text`, heuristic toggles (`--slug-mentions`, `--shared-entities`, `--bare-numbers`,
-  `--spec-to-code`), and check flags. No arg-parsing dependency.
+  `--spec-to-code`), and check flags. `--bare-numbers` is opt-in on the CLI/MCP surfaces
+  (default off in `runQuery`); the map UI's core default stays on. No arg-parsing dependency.
 - **Rationale**: "Prefer built-ins and small, focused libraries" (constitution). `parseArgs`
   is sufficient and adds nothing to install/audit.
 - **Alternatives considered**: `commander`/`yargs` (unnecessary dependency for a small CLI).

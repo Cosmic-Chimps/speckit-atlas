@@ -16,6 +16,7 @@ references.
 | `slug-mentions/` | `001-a` mentions `002-b` ×3 in prose | strong edge weight 3 (when a sibling `002-b` exists) |
 | `shared-entities/` | `001-a` data-model pins `Flight` to `db.types.ts:982` | medium edge when another feature shares the pinned `Flight` |
 | `bare-numbers/` | `001-a` says "see 002 for rationale" | no edge by default; risky edge only with `bareNumbers: true` |
+| `agent-noise/` (agent surfaces) | `001-a` says "see 002" (+ refs `src/a.ts`); `003-x`/`003-y` share number 003 (`003-x` refs `src/dup.ts`); `002-b`/`004-d` are unrelated; varied prose Status lines | bare-number edge only with `bareNumbers: true` via `runQuery`/CLI/MCP (default off); `ambiguous-number` warning carries `featureIds` `[003-x, 003-y]` and is shown only to queries about those specs; `status` groups by leading word |
 | `messy-status/` | `**Status**: Implemented (authored retroactively)␠␠` | status extracted verbatim, trailing whitespace trimmed |
 | `malformed/` | `001-thin` with no heading / broken front-matter | partial node (title = slug), no throw, warning if applicable |
 | `code-references/` (feature 011) | `001-with-code` names source files in `tasks.md`/`spec.md` (backtick paths + relative links, plus bare-word / non-code / un-quoted decoys); `002-no-code` names none | `001-with-code.codeReferences` = `{src/core/graph/heuristics.ts, src/webview/map/elements.ts, src/extension/extension.ts, src/webview/protocol.ts}` (root-relative, de-duped); `002-no-code.codeReferences` = `[]` (drives the panel empty state) |

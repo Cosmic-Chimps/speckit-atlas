@@ -24,6 +24,11 @@ export interface Warning {
   readonly rootId?: string;
   /** The feature this warning pertains to, if any. */
   readonly featureId?: string;
+  /**
+   * The features a multi-feature warning concerns (e.g. every folder sharing an ambiguous
+   * number), sorted. Additive and optional; `featureId` stays the single-feature attribution.
+   */
+  readonly featureIds?: readonly string[];
 }
 
 /** The core's verdict for one workspace root. */

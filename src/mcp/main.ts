@@ -23,7 +23,10 @@ const OPTIONS_SCHEMA = {
   properties: {
     slugMentions: { type: "boolean" },
     sharedEntities: { type: "boolean" },
-    bareNumbers: { type: "boolean" },
+    bareNumbers: {
+      type: "boolean",
+      description: "Opt-in risky tier (bare feature numbers); default false.",
+    },
     specToCode: { type: "boolean" },
   },
 } as const;
@@ -91,8 +94,12 @@ const TOOLS: readonly ToolDef[] = [
   },
 ];
 
+/** Injected by esbuild (`define`) from package.json; absent when run unbundled (e.g. tsc out/). */
+declare const __ATLAS_VERSION__: string | undefined;
+const VERSION = typeof __ATLAS_VERSION__ === "string" ? __ATLAS_VERSION__ : "0.0.0-dev";
+
 const server = new Server(
-  { name: "speckit-atlas", version: "0.0.1" },
+  { name: "speckit-atlas", version: VERSION },
   { capabilities: { tools: {} } },
 );
 

@@ -23,6 +23,8 @@ options:
   --format json|text        output format (default: json)
   --rule <name>             check rule (default: no-orphans)
   heuristics: --no-slug-mentions --no-shared-entities --bare-numbers --spec-to-code
+    (--bare-numbers is OFF by default: opt-in risky tier that links specs mentioning a bare
+     feature number; slug-mentions and shared-entities are ON by default)
 `;
 
 export function run(argv: readonly string[]): number {
@@ -109,4 +111,5 @@ export function run(argv: readonly string[]): number {
 }
 
 // Bin entry.
-process.exit(run(process.argv.slice(2)));
+// exitCode (not process.exit) so piped stdout >64 KB is flushed before the process ends.
+process.exitCode = run(process.argv.slice(2));

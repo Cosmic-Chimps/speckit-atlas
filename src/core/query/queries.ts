@@ -13,6 +13,7 @@ import {
   sortWorkspaceGraph,
   toEnvelope,
 } from "./envelope.js";
+import { statusGroup } from "./relevance.js";
 import type {
   CheckResult,
   Orphans,
@@ -145,12 +146,12 @@ function compareRelated(a: RelatedSpec, b: RelatedSpec): number {
 
 export function statusSummary(graph: WorkspaceGraph, scope?: QueryScope): StatusSummary {
   const nodes = sortNodes(scopedProjects(graph, scope).flatMap((p) => p.nodes));
-  const byStatus: Record<string, number> = {};
+  const counts = new Map<string, number>();
   let tasksDone = 0;
   let tasksTotal = 0;
   const perSpec = nodes.map((n) => {
-    const key = n.status ?? "(none)";
-    byStatus[key] = (byStatus[key] ?? 0) + 1;
+    const key = statusGroup(n.status);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
     if (n.taskCompletion) {
       tasksDone += n.taskCompletion.done;
       tasksTotal += n.taskCompletion.total;
@@ -163,6 +164,11 @@ export function statusSummary(graph: WorkspaceGraph, scope?: QueryScope): Status
       total: n.taskCompletion?.total ?? null,
     };
   });
+  // Deterministic key order (sorted) so the envelope is stable.
+  const byStatus: Record<string, number> = {};
+  for (const k of [...counts.keys()].sort((a, b) => a.localeCompare(b))) {
+    byStatus[k] = counts.get(k) ?? 0;
+  }
   return { perSpec, aggregate: { specs: nodes.length, byStatus, tasksDone, tasksTotal } };
 }
 

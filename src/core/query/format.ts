@@ -91,7 +91,8 @@ export function formatText(result: QueryResult): string {
     }
   }
   for (const w of result.warnings) {
-    lines.push(`! warning [${w.code}]${w.featureId ? ` (${w.featureId})` : ""}: ${w.message}`);
+    const subject = w.featureId ?? (w.featureIds?.length ? w.featureIds.join(", ") : "");
+    lines.push(`! warning [${w.code}]${subject ? ` (${subject})` : ""}: ${w.message}`);
   }
   return lines.join("\n");
 }

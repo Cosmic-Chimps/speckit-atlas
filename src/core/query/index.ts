@@ -22,5 +22,6 @@ export {
   runCheck,
   KNOWN_CHECK_RULES,
 } from "./queries.js";
+export { warningsFor, statusGroup } from "./relevance.js";
 export { toEnvelope, sortWorkspaceGraph, sortProjectGraph } from "./envelope.js";
 export { formatText } from "./format.js";

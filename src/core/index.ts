@@ -62,6 +62,8 @@ export {
   orphans,
   runCheck,
   KNOWN_CHECK_RULES,
+  warningsFor,
+  statusGroup,
   toEnvelope,
   formatText,
 } from "./query/index.js";

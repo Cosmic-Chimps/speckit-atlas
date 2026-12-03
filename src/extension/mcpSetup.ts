@@ -6,7 +6,8 @@ import { serverEntryPath } from "./mcpProvider.js";
  *
  * The extension GENERATES the registration and hands it off (clipboard + an untitled
  * document) — it writes no files (Read-Only, Principle III). Reuses the feature-007 bundled
- * server (`dist/mcp.js` via the editor's Node) and offers the npm `speckit-atlas-mcp` form.
+ * server (`dist/mcp.js` via the editor's Node) and offers the npm-installed `speckit-atlas-mcp` bin
+ * (package `@cosmic-chimps/speckit-atlas`) as an alternative.
  *
  * See specs/008-mcp-client-setup/contracts/mcp-setup.md.
  */
@@ -73,7 +74,10 @@ export function bundledLaunchSpec(
   };
 }
 
-/** The npm-installed bin, for users who have `speckit-atlas-mcp` on PATH. */
+/**
+ * The npm-installed bin, for users who ran `npm i -g @cosmic-chimps/speckit-atlas` so that
+ * `speckit-atlas-mcp` is on PATH.
+ */
 export function npmLaunchSpec(root: string): ServerLaunchSpec {
   return { command: "speckit-atlas-mcp", args: ["--root", root], env: {}, kind: "npm" };
 }
@@ -183,7 +187,7 @@ export function composeSetupDocument(input: SetupInput): string {
     "── Registration (bundled server — works with no extra install) ──",
     primary,
     "",
-    "── Alternative (if you installed the npm package `speckit-atlas-mcp`) ──",
+    "── Alternative (if you ran `npm i -g @cosmic-chimps/speckit-atlas`) ──",
     alternative,
   ].join("\n");
 }

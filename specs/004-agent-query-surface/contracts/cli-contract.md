@@ -17,7 +17,10 @@ commands:
 
 heuristic flags (default per feature 002): --slug-mentions/--no-slug-mentions,
   --shared-entities/--no-shared-entities, --bare-numbers, --spec-to-code
-  (links are always on)
+  (links are always on). Agent surfaces (CLI + MCP) default the risky `--bare-numbers`
+  tier OFF — it is opt-in (MCP: `options.bareNumbers: true`); the map UI keeps it on.
+  `spec`/`specs-for-file` envelopes carry only warnings relevant to the queried spec(s)
+  (plus unattributed ones); `status` groups `byStatus` by the leading status word.
 
 global: --root <dir> (default: cwd), --format json|text (default: json)
 ```

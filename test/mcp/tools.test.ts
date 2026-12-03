@@ -15,6 +15,7 @@ const repo = path.resolve(__dirname, "../../..");
 const MCP = path.join(repo, "dist", "mcp.js");
 const demo = path.join(repo, "fixtures", "graph", "render-demo");
 const malformed = path.join(repo, "fixtures", "graph", "malformed");
+const agentNoise = path.join(repo, "fixtures", "graph", "agent-noise");
 
 async function withClient<T>(root: string, fn: (c: Client) => Promise<T>): Promise<T> {
   const client = new Client({ name: "test", version: "1.0.0" }, { capabilities: {} });
@@ -97,5 +98,41 @@ test("MCP-4: atlas_check returns { ok, violations } without exiting the server",
     // server still responsive after a check
     const again = envelope(await c.callTool({ name: "atlas_orphans", arguments: {} }));
     assert.equal(again.kind, "orphans");
+  });
+});
+
+test("MCP-6: bare-number edges are opt-in; spec warnings are relevance-filtered", async () => {
+  await withClient(agentNoise, async (c) => {
+    const bare = (env: QueryResult): number =>
+      (env.data as WorkspaceGraph).projects
+        .flatMap((p) => p.edges)
+        .filter((e) => e.heuristic === "bare-number").length;
+    assert.equal(bare(envelope(await c.callTool({ name: "atlas_graph", arguments: {} }))), 0);
+    assert.equal(
+      bare(
+        envelope(
+          await c.callTool({ name: "atlas_graph", arguments: { options: { bareNumbers: true } } }),
+        ),
+      ),
+      1,
+    );
+    const tools = (await c.listTools()).tools;
+    const opt = tools[0].inputSchema.properties as Record<
+      string,
+      { properties: Record<string, { description?: string }> }
+    >;
+    assert.match(opt.options.properties.bareNumbers.description ?? "", /Opt-in risky tier/);
+
+    const warnCodes = (env: QueryResult): string[] => env.warnings.map((w) => w.code);
+    const other = envelope(
+      await c.callTool({ name: "atlas_spec_relationships", arguments: { specId: "001-a" } }),
+    );
+    assert.ok(!warnCodes(other).includes("ambiguous-number"));
+    const dup = envelope(
+      await c.callTool({ name: "atlas_spec_relationships", arguments: { specId: "003-x" } }),
+    );
+    assert.ok(warnCodes(dup).includes("ambiguous-number"));
+    const graph = envelope(await c.callTool({ name: "atlas_graph", arguments: {} }));
+    assert.ok(warnCodes(graph).includes("ambiguous-number"));
   });
 });

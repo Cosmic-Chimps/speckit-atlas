@@ -53,6 +53,8 @@ async function main() {
     platform: "node",
     target: "node18",
     outfile: "dist/mcp.js",
+    // serverInfo.version tracks the package version (one version for .vsix and npm).
+    define: { __ATLAS_VERSION__: JSON.stringify(require("./package.json").version) },
     banner: { js: "#!/usr/bin/env node" },
   });
 

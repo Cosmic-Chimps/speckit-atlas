@@ -11,6 +11,7 @@ import {
   type QueryKind,
   type QueryResult,
   type Warning,
+  warningsFor,
 } from "../core/index.js";
 import { scanRoot } from "./nodeScan.js";
 
@@ -33,17 +34,34 @@ export interface RunQueryInput {
  */
 export function runQuery(input: RunQueryInput): QueryResult {
   const snapshots = scanRoot(input.root);
-  const graph = buildWorkspaceGraph(snapshots, input.options);
+  // Agent surfaces default the risky bare-number tier OFF (opt-in via options.bareNumbers: true);
+  // the map UI keeps the core default (DEFAULT_GRAPH_OPTIONS.bareNumbers = true).
+  const graph = buildWorkspaceGraph(snapshots, { bareNumbers: false, ...input.options });
   const scope = { projectId: input.projectId ?? null };
   const warnings: Warning[] = graph.projects.flatMap((p) => [...p.warnings]);
 
   switch (input.kind) {
     case "graph":
       return toEnvelope("graph", getGraph(graph, scope), warnings);
-    case "spec":
-      return toEnvelope("spec", specRelationships(graph, input.specId ?? "", scope), warnings);
-    case "file":
-      return toEnvelope("file", specsForFile(graph, input.path ?? "", scope), warnings);
+    case "spec": {
+      const specId = input.specId ?? "";
+      return toEnvelope(
+        "spec",
+        specRelationships(graph, specId, scope),
+        warningsFor(warnings, [specId]),
+      );
+    }
+    case "file": {
+      const data = specsForFile(graph, input.path ?? "", scope);
+      return toEnvelope(
+        "file",
+        data,
+        warningsFor(
+          warnings,
+          data.matches.map((m) => m.specId),
+        ),
+      );
+    }
     case "status":
       return toEnvelope("status", statusSummary(graph, scope), warnings);
     case "orphans":
