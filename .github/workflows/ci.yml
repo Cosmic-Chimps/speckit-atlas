@@ -4,16 +4,19 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Allow the publish workflow to run these same gates before releasing.
+  # Allow the release workflow (release.yml) to run these same gates before releasing.
   workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   quality:
     name: Type-check, lint, format, core tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
@@ -24,6 +27,11 @@ jobs:
       - run: npm run test:core
       - run: npm run test:contracts
       - run: npm run check:size
+      # Release-notes fragments (changelog.d/) and CHANGELOG.md rules, and the tests of that tooling.
+      - name: Changelog fragments
+        run: |
+          tools/release.sh check
+          tools/changelog-test.sh
 
   integration:
     name: Editor integration (${{ matrix.vscode }})
@@ -33,8 +41,8 @@ jobs:
         # Test against the declared engines floor and the current stable release.
         vscode: ["1.101.0", "stable"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm

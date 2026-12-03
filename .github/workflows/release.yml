@@ -1,0 +1,325 @@
+name: Release
+run-name: Release ${{ inputs.version }}
+
+# Releases SpecKit Atlas: the VS Code extension (.vsix) and the npm package
+# @cosmic-chimps/speckit-atlas (the speckit-atlas CLI and speckit-atlas-mcp server).
+#
+# DISPATCH ONLY. Start it from GitHub (Actions > Release > Run workflow) on main. There is no
+# tag-push trigger on purpose: a tag pushed by hand before the changelog was prepared broke releases
+# in Caravana twice. This workflow prepares the changelog, bumps the version, builds, verifies and
+# attests both artifacts, and only then commits and tags (one atomic push). Nothing is done by hand.
+#
+#   1. test         the full CI gate (.github/workflows/ci.yml) on the dispatched commit.
+#   2. release      tools/release.sh prepare (changelog.d/ -> CHANGELOG.md), npm version, build the
+#                   .vsix and the npm tarball, verify and attest them, commit "chore(release): X.Y.Z",
+#                   tag vX.Y.Z, push main and the tag together, create the GitHub release (both files
+#                   attached), close the issues the notes name.
+#   3. npm          publish the tarball with provenance (trusted publishing, OIDC; no token).
+#   4. marketplace  VS Code Marketplace, then Open VSX (skipped with marketplace = false).
+#
+# npm and marketplace are separate jobs so a failure in one can be re-run ("Re-run failed jobs")
+# without releasing again. The marketplace job uses --skip-duplicate on both stores, so re-running it
+# after the Marketplace publish succeeded and Open VSX failed finishes Open VSX.
+#
+# ONE-TIME SETUP (by hand, in the GitHub and registry settings; nothing here can do it):
+#   - Create the environment "marketplace" (Settings > Environments) with the required reviewer
+#     jjchiw. The marketplace job waits for that approval before it can read the tokens.
+#   - VSCE_PAT and OVSX_PAT are ENVIRONMENT secrets of "marketplace". Move them there, then delete
+#     the repository-level copies. No other job in this workflow may reference them.
+#   - Check both tokens' expiry dates. An Azure DevOps PAT (VSCE_PAT) lasts at most a year; a
+#     release fails at the marketplace job when it has expired.
+#   - npm trusted publishing: after the first (manual) publish of @cosmic-chimps/speckit-atlas, add a
+#     trusted publisher for this repository on npmjs.com (package Settings > Trusted Publisher >
+#     GitHub Actions): workflow filename "release.yml", no environment. No NPM_TOKEN is used.
+#   - Allow github-actions[bot] to push to main (branch protection / ruleset bypass): the release
+#     job pushes the release commit and the tag with the built-in token.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, X.Y.Z (a leading v is stripped)"
+        type: string
+        required: true
+      marketplace:
+        description: "Also publish to the VS Code Marketplace and Open VSX"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# Two releases never run at once: both would commit to main.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # The same gate as a pull request (type-check, lint, format, core tests, size, integration), so
+  # nothing is committed, tagged or built from a commit that fails it.
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the release commit and the tag, create the release
+      id-token: write # sign the attestations
+      attestations: write
+      issues: write # close the issues the release fixes
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+    # GH_TOKEN is set only on the steps that call gh, so npm ci's install scripts and the build never
+    # see it in their environment.
+    steps:
+      # The version typed into Run workflow: a leading v is stripped, then it must be X.Y.Z.
+      - name: Validate the version and the branch
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="${INPUT_VERSION#v}"
+          if ! [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Version '$INPUT_VERSION' isn't X.Y.Z (a leading v is allowed)."
+            exit 1
+          fi
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Run this workflow on main (it was started on $GITHUB_REF): it pushes the release commit to main."
+            exit 1
+          fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "tag=v$version" >>"$GITHUB_OUTPUT"
+
+      # Full history and tags: the tag check below and the push need them. Starts from the commit
+      # the test job tested (the dispatched tip of main); if main moves on meanwhile, the atomic
+      # push at the end is rejected and nothing is published.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      # A release is never replaced: refuse a version that is already tagged here or on origin.
+      - name: Refuse an existing tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "::error::$TAG already exists locally."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::$TAG already exists on origin. Delete it first (git push origin :refs/tags/$TAG) if no release was published from it."
+            exit 1
+          fi
+
+      # changelog.d/*.md -> "## [X.Y.Z] - <today, UTC>" in CHANGELOG.md, and the files are deleted.
+      # Fails, before anything is built, when changelog.d/ has no notes or a note is malformed.
+      - name: Prepare the changelog
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: tools/release.sh prepare "$VERSION"
+
+      # package.json and package-lock.json. --allow-same-version: package.json may already say X.Y.Z.
+      - name: Set the version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+
+      # The release's notes are its CHANGELOG.md section.
+      - name: Write the release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: tools/release.sh notes "$VERSION" >"$RUNNER_TEMP/notes.md"
+
+      # Built, verified and attested before anything is committed or tagged, so a failure here
+      # leaves no public tag without a release.
+      - name: Build the .vsix
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: npx --no-install @vscode/vsce package -o "speckit-atlas-$VERSION.vsix"
+
+      - name: Build the npm tarball
+        run: npm run pack:npm
+
+      - name: Verify the artifacts
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          vsix="speckit-atlas-$VERSION.vsix"
+          tgz="out/cosmic-chimps-speckit-atlas-$VERSION.tgz"
+          for f in "$vsix" "$tgz"; do
+            [ -s "$f" ] || { echo "::error::$f is missing or empty."; exit 1; }
+          done
+          got="$(unzip -p "$vsix" extension/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
+          [ "$got" = "$VERSION" ] || { echo "::error::$vsix carries version $got, not $VERSION."; exit 1; }
+          got="$(node -p 'require("./out/npm/package.json").version' )"
+          [ "$got" = "$VERSION" ] || { echo "::error::out/npm/package.json says $got, not $VERSION."; exit 1; }
+          got="$(tar -xzOf "$tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
+          [ "$got" = "$VERSION" ] || { echo "::error::$tgz carries version $got, not $VERSION."; exit 1; }
+          echo "OK: $vsix and $tgz are version $VERSION"
+
+      # Provenance for both files: gh attestation verify FILE -R Cosmic-Chimps/speckit-atlas says this
+      # workflow built it from this repository.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            speckit-atlas-${{ steps.version.outputs.version }}.vsix
+            out/cosmic-chimps-speckit-atlas-${{ steps.version.outputs.version }}.tgz
+
+      # Only now, with everything built and verified, commit and tag. The release commit holds the new
+      # changelog section, the deleted fragments (or the next release would gather them again) and
+      # the version bump: package.json and package-lock.json are staged first, tools/release.sh
+      # commit stages CHANGELOG.md and changelog.d/ and commits what is staged.
+      - name: Commit and tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          tools/release.sh commit "$VERSION"
+          if [ "$(git log -1 --format=%s)" != "chore(release): $VERSION" ]; then
+            echo "::error::The release commit wasn't made."
+            exit 1
+          fi
+          git tag -a "$TAG" -m "$TAG"
+
+      # Main and the tag go up in one atomic push: both or neither. Rejected (nothing published) if
+      # main moved since the dispatch.
+      - name: Push the commit and the tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: git push --atomic origin HEAD:main "refs/tags/$TAG"
+
+      # --generate-notes adds GitHub's list of commits and the compare link after our notes.
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: >-
+          gh release create "$TAG"
+          "speckit-atlas-$VERSION.vsix"
+          "out/cosmic-chimps-speckit-atlas-$VERSION.tgz"
+          --title "SpecKit Atlas $VERSION"
+          --notes-file "$RUNNER_TEMP/notes.md" --generate-notes --verify-tag
+
+      # The notes name the GitHub issues they fix ("GitHub issue #53"). Each one still open is closed
+      # with a comment saying which release fixed it. The release is already out, so a failure here
+      # only warns, naming the issue to close by hand, and the loop goes on.
+      - name: Close the issues it fixes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          for n in $(tools/release.sh issues "$VERSION"); do
+            if ! state="$(gh issue view "$n" --json state -q .state)"; then
+              echo "::warning::Couldn't read issue #$n. Close it by hand if $VERSION fixes it, with the comment \"Fixed in $TAG\"."
+              continue
+            fi
+            [ "$state" = OPEN ] || continue
+            if ! gh issue close "$n" --comment "Fixed in [v$VERSION](https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG)."; then
+              echo "::warning::Couldn't close issue #$n. Close it by hand with the comment \"Fixed in $TAG\"."
+            fi
+          done
+
+      # The same two files the release has, for the npm and marketplace jobs: they publish exactly
+      # what was attested.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: speckit-atlas-vsix
+          path: speckit-atlas-${{ steps.version.outputs.version }}.vsix
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: speckit-atlas-npm
+          path: out/cosmic-chimps-speckit-atlas-${{ steps.version.outputs.version }}.tgz
+          if-no-files-found: error
+
+  # Trusted publishing over OIDC: no NPM_TOKEN. npm checks that this repository and this workflow
+  # file (release.yml) are the package's registered trusted publisher. Its own job, so a failed
+  # publish can be re-run without releasing again.
+  npm:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: speckit-atlas-npm
+          path: npm-artifact
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm >= 11.5.1; pinned, not "latest", so a publish never changes
+      # with an unrelated npm release.
+      - name: Use a pinned npm (>= 11.5.1)
+        run: |
+          npm install -g npm@11.21.3
+          npm --version
+      - name: Publish @cosmic-chimps/speckit-atlas to npm
+        run: |
+          echo "Publishing @cosmic-chimps/speckit-atlas@$VERSION to npm"
+          npm publish "./npm-artifact/cosmic-chimps-speckit-atlas-$VERSION.tgz" --provenance --access public
+
+  # VS Code Marketplace, then Open VSX, from the .vsix the release job built and attested. VSCE_PAT
+  # and OVSX_PAT are ENVIRONMENT secrets of "marketplace" (not repository secrets); no other job
+  # reads them. The environment's required reviewer approves before this job starts.
+  #
+  # Re-runnable on its own: --skip-duplicate makes a store that already has this version a no-op, so
+  # if the Marketplace publish succeeded and Open VSX failed, re-running finishes Open VSX.
+  #
+  # vsce comes from the repository's lockfile (checkout + npm ci at the release tag, the same
+  # version that built the .vsix), not an unpinned npx download: the token is only ever given to
+  # code whose integrity hash is in package-lock.json, and there is no second version to keep in
+  # step. The tokens are set on the publish steps only, so npm ci's install scripts never see them.
+  # ovsx is not a dependency of the repository, so it is pinned here to a concrete version.
+  marketplace:
+    needs: release
+    if: ${{ inputs.marketplace }}
+    runs-on: ubuntu-latest
+    environment: marketplace
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: speckit-atlas-vsix
+          path: vsix-artifact
+
+      - name: Publish to the VS Code Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          echo "Publishing speckit-atlas $VERSION to the VS Code Marketplace"
+          npx --no-install @vscode/vsce publish --skip-duplicate --packagePath "vsix-artifact/speckit-atlas-$VERSION.vsix"
+
+      - name: Publish to Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          echo "Publishing speckit-atlas $VERSION to Open VSX"
+          npx --yes ovsx@1.4.0 publish --skip-duplicate "vsix-artifact/speckit-atlas-$VERSION.vsix" --pat "$OVSX_PAT"

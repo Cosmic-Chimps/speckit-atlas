@@ -37,6 +37,14 @@ const readme = readFileSync(join(root, "packages", "npm", "README.md"), "utf8").
 writeFileSync(join(stage, "README.md"), readme);
 
 // 4. Staging package.json.
+// npm provenance validates repository.url against the GitHub repository the workflow runs in, which
+// wants the object form with a git+https://….git URL; the root package.json holds a plain string.
+const repoUrl =
+  typeof rootPkg.repository === "string" ? rootPkg.repository : rootPkg.repository.url;
+const repository = {
+  type: "git",
+  url: `git+${repoUrl.replace(/^git\+/, "").replace(/\.git$/, "")}.git`,
+};
 const pkg = {
   name: "@cosmic-chimps/speckit-atlas",
   version: rootPkg.version,
@@ -44,7 +52,7 @@ const pkg = {
     "Headless CLI and MCP server that query the spec-relationship graph of a GitHub Spec Kit repository, for AI agents and CI.",
   keywords: ["speckit", "spec-kit", "mcp", "cli"],
   license: rootPkg.license,
-  repository: rootPkg.repository,
+  repository,
   bin: { "speckit-atlas": "cli.js", "speckit-atlas-mcp": "mcp.js" },
   files: ["cli.js", "mcp.js", "README.md", "LICENSE"],
   engines: { node: ">=18" },

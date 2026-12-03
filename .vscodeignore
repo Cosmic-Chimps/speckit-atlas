@@ -8,6 +8,10 @@ dist/cli.js.map
 .claude/**
 scripts/**
 packages/**
+docs/**
+site/**
+tools/**
+changelog.d/**
 out/**
 test/**
 fixtures/**

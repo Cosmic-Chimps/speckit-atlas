@@ -1,4 +1,10 @@
 node_modules/
+# The docs site: its dependencies, build output and the pages generated from docs/ + CHANGELOG.md.
+site/node_modules/
+site/dist/
+site/.astro/
+site/src/content/docs/
+site/.draft-skipped.json
 dist/
 out/
 media/webview.js

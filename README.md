@@ -8,6 +8,9 @@ repositories and renders the relationships between specs — dependencies,
 cross-references, and shared data-model entities — alongside implementation status.
 It is a companion to, not a replacement for, `speckit-companion`.
 
+Documentation: <https://cosmic-chimps.github.io/speckit-atlas/> (built from [`docs/`](./docs) by
+[`site/`](./site)).
+
 This repository currently contains:
 
 - **`001-extension-scaffold`** — an installable skeleton that activates lazily in a
@@ -166,7 +169,7 @@ Marketplace and Open VSX.
 
 ## Minimum editor version
 
-`engines.vscode`: `^1.90.0` (tested against this floor and `stable` in CI).
+`engines.vscode`: `^1.101.0` (tested against this floor and `stable` in CI).
 
 ## License
 

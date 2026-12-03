@@ -1,0 +1,16 @@
+/*
+ * A light touch on Starlight's defaults: one accent colour, system fonts (no font files, no
+ * remote fonts). Check the property names against the installed @astrojs/starlight/style/props.css:
+ * a name Starlight does not define does nothing, silently.
+ */
+:root {
+  --sl-color-accent-low: #1c2250;
+  --sl-color-accent: #5b6ee1;
+  --sl-color-accent-high: #b9c2ff;
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #d9deff;
+  --sl-color-accent: #3b4ccf;
+  --sl-color-accent-high: #232d85;
+}
