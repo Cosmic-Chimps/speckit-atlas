@@ -9,20 +9,42 @@ the extension or the npm package, and the `.vsix` leaves `docs/` and `site/` out
 The Markdown in the repository is the source of truth. **Do not edit anything under
 `site/src/content/`**; it is generated and git-ignored.
 
-| Page          | Source                                                 |
-| ------------- | ------------------------------------------------------ |
-| Introduction  | `docs/index.md`                                        |
-| Install       | `docs/install.md`                                      |
-| The map       | `docs/map.md`                                          |
-| Relationships | `docs/relationships.md`                                |
-| Command line  | `docs/cli.md`                                          |
-| MCP server    | `docs/mcp.md`                                          |
-| Release notes | `CHANGELOG.md` (its heading, "Changelog", is replaced) |
+| Page                  | Source                                                 |
+| --------------------- | ------------------------------------------------------ |
+| Introduction          | `docs/guide/index.md`                                  |
+| Install               | `docs/guide/install.md`                                |
+| The map               | `docs/guide/editor/map.md`                             |
+| Relationships         | `docs/guide/editor/relationships.md`                   |
+| Spec status           | `docs/guide/editor/spec-status.md`                     |
+| Command line          | `docs/guide/agents/cli.md`                             |
+| MCP server            | `docs/guide/agents/mcp.md`                             |
+| Settings and commands | `docs/guide/reference/settings.md`                     |
+| Release notes         | `CHANGELOG.md` (its heading, "Changelog", is replaced) |
+
+The tree of `docs/guide/` is the sidebar and the address: `docs/guide/<section>/<page>.md` is the
+page `<section>/<page>`, under the sidebar group of that section (`editor/map` is
+`/speckit-atlas/editor/map/`). Only `docs/guide/` and `CHANGELOG.md` are published. `docs/dev/`
+(for contributors), `docs/README.md` and `specs/` are not pages. [`docs/README.md`](../docs/README.md)
+says what goes where.
 
 `pages.mjs` is the table of pages and `sidebar.mjs` the navigation. A source has no frontmatter and
 starts with one `# Title`. Link to other pages and to repository files with ordinary relative links:
 `scripts/collect.mjs` rewrites a link to a page into the page's address, and a link to any other
 file into its address on GitHub.
+
+## Callouts
+
+A warning or a note is written as a GitHub alert, which is what GitHub draws as a callout:
+
+```markdown
+> [!WARNING]
+> The text, on quoted lines.
+```
+
+`scripts/collect.mjs` turns it into a Starlight aside, so the site draws a callout too: `NOTE` and
+`TIP` as they are, `IMPORTANT` as a note titled "Important", `WARNING` as a caution and `CAUTION`
+as a danger. Any other word in the brackets fails the build. Keep them rare: one for a thing that
+loses data or gives access.
 
 ## Build
 
@@ -32,7 +54,7 @@ Node is pinned in `.nvmrc`.
 cd site
 npm ci
 npm run build    # collect, astro build (with the link validator), check-dist
-npm run dev      # a local preview that rebuilds from docs/ and CHANGELOG.md on start
+npm run dev      # a local preview that rebuilds from docs/guide/ and CHANGELOG.md on start
 ```
 
 `npm run build:draft` skips pages whose source does not exist yet, for local work. CI never uses it.

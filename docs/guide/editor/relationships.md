@@ -28,12 +28,12 @@ Notes on the table:
   reference like `Constitution IV`, link text such as `[001]` and dates can all look like feature
   numbers. The map shows it by default and lets you toggle it off. The command line and the MCP
   server leave it off, because spurious links hurt more in an agent's answer or a CI gate than on
-  a map you can read. Turn it on with `--bare-numbers` on the [command line](./cli.md) or
-  `options.bareNumbers: true` in an [MCP tool call](./mcp.md).
+  a map you can read. Turn it on with `--bare-numbers` on the [command line](../agents/cli.md) or
+  `options.bareNumbers: true` in an [MCP tool call](../agents/mcp.md).
 - **Spec → code** is a second layer, not a relationship between two specs. It is what feeds the
   **Files** list on the [map](./map.md) and the file-to-spec lookup. Turn it off with
-  `--no-spec-to-code` on the [command line](./cli.md) or `options.specToCode: false` in an
-  [MCP tool call](./mcp.md); the file-to-spec lookup then finds nothing.
+  `--no-spec-to-code` on the [command line](../agents/cli.md) or `options.specToCode: false` in an
+  [MCP tool call](../agents/mcp.md); the file-to-spec lookup then finds nothing.
 
 How lines look on the map: solid for definitive and strong, dashed for medium, dotted for risky.
 

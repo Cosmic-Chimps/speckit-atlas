@@ -2,7 +2,7 @@
 
 The map is the extension's main view: every spec in your Spec Kit project as a node, and the
 relationships between them as lines. It is built from the same graph the
-[command line](./cli.md) and the [MCP server](./mcp.md) report, and it updates live as specs
+[command line](../agents/cli.md) and the [MCP server](../agents/mcp.md) report, and it updates live as specs
 change.
 
 ## Open it
@@ -104,8 +104,8 @@ offers:
 The match is made from the file paths in each spec's own artifacts, so it is deterministic and
 needs no Git. It looks for the exact file first. Only when no spec names that exact file does it
 fall back to specs that name the file's folder, and it labels those matches as folder matches. The
-same lookup is available as `speckit-atlas specs-for-file` on the [command line](./cli.md) and as
-a tool on the [MCP server](./mcp.md).
+same lookup is available as `speckit-atlas specs-for-file` on the [command line](../agents/cli.md) and as
+a tool on the [MCP server](../agents/mcp.md).
 
 ## See the graph as JSON
 

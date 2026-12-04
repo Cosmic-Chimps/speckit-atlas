@@ -12,10 +12,10 @@ or search for it in the editor's Extensions view.
 - It activates on its own in a workspace that contains `.specify/` or `specs/*/spec.md`. Nothing
   runs in other workspaces.
 - Once installed, in-editor AI agents can find the Atlas tools without any setup. See
-  [The MCP server](./mcp.md).
+  [The MCP server](./agents/mcp.md).
 
 Then open the Command Palette and run **SpecKit Atlas: Open Map**. The tour is on
-[The map](./map.md).
+[The map](./editor/map.md).
 
 ## The npm package
 
@@ -48,4 +48,4 @@ Replace `<version>` with the release you want.
 | Use an editor older than VS Code 1.101                     | The npm package                                   |
 
 The extension's own command for connecting other agents, **SpecKit Atlas: Set up MCP for your
-agent**, is described on [The MCP server](./mcp.md).
+agent**, is described on [The MCP server](./agents/mcp.md).

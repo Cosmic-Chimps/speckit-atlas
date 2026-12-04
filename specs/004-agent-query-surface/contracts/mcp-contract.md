@@ -1,6 +1,6 @@
 # Contract: MCP Server (`speckit-atlas-mcp`)
 
-> **Note (2026-12-03):** The server now lists six tools, not five: `atlas_specs_for_file` (feature 013) was added. `atlas_check` now fails closed: an unknown `rule` returns an `isError` result (`Unknown rule "<x>". Known rules: no-orphans`) instead of passing. Option defaults: `slugMentions`, `sharedEntities` and `specToCode` are on, `bareNumbers` is off (opt-in); `options.specToCode: false` also empties `atlas_specs_for_file`. Current behaviour: https://cosmic-chimps.github.io/speckit-atlas/mcp/ and `src/mcp/main.ts`.
+> **Note (2026-12-03):** The server now lists six tools, not five: `atlas_specs_for_file` (feature 013) was added. `atlas_check` now fails closed: an unknown `rule` returns an `isError` result (`Unknown rule "<x>". Known rules: no-orphans`) instead of passing. Option defaults: `slugMentions`, `sharedEntities` and `specToCode` are on, `bareNumbers` is off (opt-in); `options.specToCode: false` also empties `atlas_specs_for_file`. Current behaviour: https://cosmic-chimps.github.io/speckit-atlas/agents/mcp/ and `src/mcp/main.ts`.
 
 A local MCP server (`dist/mcp.js`, bin `speckit-atlas-mcp`) over `@modelcontextprotocol/sdk`
 using the **stdio** transport. Same core + `node:fs` scan as the CLI. Local-only (no
