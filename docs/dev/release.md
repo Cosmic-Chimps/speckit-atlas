@@ -37,6 +37,14 @@ workflow again with the same version and **stores_only** on. It publishes the `.
 existing GitHub release to the two stores, after checking its build attestation, and does nothing
 else.
 
+The Claude Code plugin (`claude-plugin/`, listed by `.claude-plugin/marketplace.json`) is released
+with the package: the workflow runs `tools/release.sh sync-plugin X.Y.Z`, which sets the version in
+`plugin.json`, in the marketplace entry and in every `@X.Y.Z` pin of the npm package (`.mcp.json`,
+and the npx fallback in the skill and the commands), and the release commit includes those files.
+The pin names a version that npm gets a minute later, in the npm job, so for that minute the plugin
+installed from `main` can't start its server. `test/contracts/claude-plugin.test.ts` fails when
+the versions disagree or a mention of the package in the plugin has no pin.
+
 The documentation site rebuilds after each successful release, so the Release notes page follows
 each release.
 

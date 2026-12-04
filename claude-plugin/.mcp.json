@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "speckit-atlas": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "-p",
+        "@cosmic-chimps/speckit-atlas@0.1.3",
+        "speckit-atlas-mcp",
+        "--root",
+        "${CLAUDE_PROJECT_DIR}"
+      ]
+    }
+  }
+}

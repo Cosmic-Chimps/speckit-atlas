@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "speckit-atlas",
+  "version": "0.1.3",
+  "description": "SpecKit Atlas for Claude Code: the Atlas MCP server (spec relationships, status, which spec covers a file), a skill with the usage rules, and /atlas-check and /atlas-fix-status.",
+  "author": {
+    "name": "Cosmic Chimps",
+    "url": "https://github.com/Cosmic-Chimps"
+  },
+  "homepage": "https://cosmic-chimps.github.io/speckit-atlas/",
+  "repository": "https://github.com/Cosmic-Chimps/speckit-atlas",
+  "license": "MIT",
+  "keywords": ["spec-kit", "specs", "mcp", "speckit"]
+}

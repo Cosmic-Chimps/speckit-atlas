@@ -24,6 +24,7 @@ export const pages = [
   // For agents and CI
   ["agents/cli", "docs/guide/agents/cli.md"],
   ["agents/mcp", "docs/guide/agents/mcp.md"],
+  ["agents/claude-code-plugin", "docs/guide/agents/claude-code-plugin.md"],
 
   // Reference
   ["reference/settings", "docs/guide/reference/settings.md"],

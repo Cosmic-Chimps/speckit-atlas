@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for the release notes commands of tools/release.sh (notes, issues, unreleased, prepare, commit, check).
+# Tests for the release notes commands of tools/release.sh (notes, issues, unreleased, prepare, commit, check, sync-plugin).
 # Every scenario runs in a fresh temporary tree (mktemp -d) through the script's CHANGELOG and
 # CHANGELOG_DIR overrides, so the real CHANGELOG.md and changelog.d/ are never touched. The release-path
 # scenarios make a throwaway git repository there, with git's global and system settings left out.
@@ -585,6 +585,104 @@ if [ "$(git -C "$work/t" show --name-only --format= HEAD | grep . | LC_ALL=C sor
 else
   fail "commit takes only the changelog and changelog.d/, not other changes" "$(git -C "$work/t" show --name-only --format= HEAD)"
 fi
+
+# ---- sync-plugin: the Claude Code plugin's three version strings follow the release
+plugin_tree() {
+  rm -rf "$work/p"
+  mkdir -p "$work/p/plugin/.claude-plugin" "$work/p/plugin/commands" "$work/p/plugin/skills/speckit-atlas" "$work/p/.claude-plugin"
+  cat >"$work/p/plugin/.claude-plugin/plugin.json" <<'EOF2'
+{
+  "name": "speckit-atlas",
+  "version": "0.1.3",
+  "keywords": ["a", "b"]
+}
+EOF2
+  cat >"$work/p/.claude-plugin/marketplace.json" <<'EOF2'
+{
+  "name": "cosmic-chimps",
+  "plugins": [
+    {
+      "name": "speckit-atlas",
+      "source": "./claude-plugin",
+      "version": "0.1.3"
+    }
+  ]
+}
+EOF2
+  cat >"$work/p/plugin/.mcp.json" <<'EOF2'
+{
+  "mcpServers": {
+    "speckit-atlas": {
+      "command": "npx",
+      "args": ["-y", "-p", "@cosmic-chimps/speckit-atlas@0.1.3", "speckit-atlas-mcp", "--root", "${CLAUDE_PROJECT_DIR}"]
+    }
+  }
+}
+EOF2
+  cat >"$work/p/plugin/commands/one.md" <<'EOF2'
+---
+allowed-tools: Bash(npx -y -p @cosmic-chimps/speckit-atlas@0.1.3 speckit-atlas check:*)
+---
+Run `npx -y -p @cosmic-chimps/speckit-atlas@0.1.3 speckit-atlas check`.
+EOF2
+  cat >"$work/p/plugin/commands/two.md" <<'EOF2'
+Run `npx -y -p @cosmic-chimps/speckit-atlas@0.1.3 speckit-atlas fix-status`.
+EOF2
+  cat >"$work/p/plugin/skills/speckit-atlas/SKILL.md" <<'EOF2'
+No CLI: `npx -y -p @cosmic-chimps/speckit-atlas@0.1.3 speckit-atlas check --rule all`.
+EOF2
+  export PLUGIN_DIR="$work/p/plugin" MARKETPLACE="$work/p/.claude-plugin/marketplace.json"
+}
+
+plugin_tree
+run sync-plugin 0.2.0
+expect_code "sync-plugin succeeds" 0
+expect_has "sync-plugin says the version" "Claude Code plugin is version 0.2.0"
+if grep -q '"version": "0.2.0"' "$PLUGIN_DIR/.claude-plugin/plugin.json"; then pass "sync-plugin sets plugin.json"; else fail "sync-plugin sets plugin.json" "$(cat "$PLUGIN_DIR/.claude-plugin/plugin.json")"; fi
+if grep -q '"version": "0.2.0"' "$MARKETPLACE"; then pass "sync-plugin sets the marketplace entry"; else fail "sync-plugin sets the marketplace entry" "$(cat "$MARKETPLACE")"; fi
+if grep -q '"@cosmic-chimps/speckit-atlas@0.2.0"' "$PLUGIN_DIR/.mcp.json"; then pass "sync-plugin sets the pin in .mcp.json"; else fail "sync-plugin sets the pin in .mcp.json" "$(cat "$PLUGIN_DIR/.mcp.json")"; fi
+if grep -q '"@cosmic-chimps/speckit-atlas@0.2.0"' "$PLUGIN_DIR/.mcp.json" &&
+  [ "$(grep -c '@cosmic-chimps/speckit-atlas@0.2.0 speckit-atlas' "$PLUGIN_DIR/commands/one.md")" = 2 ] &&
+  grep -q '@cosmic-chimps/speckit-atlas@0.2.0 speckit-atlas fix-status' "$PLUGIN_DIR/commands/two.md" &&
+  grep -q '@cosmic-chimps/speckit-atlas@0.2.0 speckit-atlas check' "$PLUGIN_DIR/skills/speckit-atlas/SKILL.md"; then pass "sync-plugin sets every pin: commands (both lines) and the skill"; else fail "sync-plugin sets every pin: commands (both lines) and the skill" "$(grep -r speckit-atlas@ "$work/p")"; fi
+if grep -rq '0.1.3' "$work/p"; then fail "sync-plugin leaves no old version" "$(grep -r 0.1.3 "$work/p")"; else pass "sync-plugin leaves no old version"; fi
+if grep -q '"keywords": \["a", "b"\]' "$PLUGIN_DIR/.claude-plugin/plugin.json" && grep -q '"--root", "${CLAUDE_PROJECT_DIR}"' "$PLUGIN_DIR/.mcp.json"; then pass "sync-plugin keeps the files' formatting"; else fail "sync-plugin keeps the files' formatting" "$(cat "$PLUGIN_DIR/.mcp.json")"; fi
+run sync-plugin 0.2.0
+expect_code "sync-plugin twice is fine" 0
+
+plugin_tree
+run sync-plugin 1.0
+expect_code "sync-plugin refuses a version that isn't X.Y.Z" 2
+if grep -q '0.1.3' "$PLUGIN_DIR/.mcp.json"; then pass "and changes nothing"; else fail "and changes nothing" "$(cat "$PLUGIN_DIR/.mcp.json")"; fi
+
+plugin_tree
+sed -i.bak 's/speckit-atlas@0.1.3/speckit-atlas/' "$PLUGIN_DIR/.mcp.json"
+run sync-plugin 0.2.0
+expect_code "sync-plugin fails when .mcp.json has no pin" 1
+if grep -q '"version": "0.1.3"' "$PLUGIN_DIR/.claude-plugin/plugin.json"; then pass "and writes none of the files"; else fail "and writes none of the files" "$(cat "$PLUGIN_DIR/.claude-plugin/plugin.json")"; fi
+
+plugin_tree
+sed -i.bak 's/speckit-atlas@0.1.3/speckit-atlas/' "$PLUGIN_DIR/commands/two.md"
+run sync-plugin 0.2.0
+expect_code "sync-plugin fails when a command has no pin" 1
+expect_has "and names the command" "commands/two.md has no @0.2.0 pin"
+if grep -q '"version": "0.1.3"' "$PLUGIN_DIR/.claude-plugin/plugin.json" && grep -q 'speckit-atlas@0.1.3' "$PLUGIN_DIR/commands/one.md"; then pass "and writes none of the files (command)"; else fail "and writes none of the files (command)" "$(grep -r 'version\|@' "$work/p")"; fi
+
+plugin_tree
+sed -i.bak 's/speckit-atlas@0.1.3/speckit-atlas/' "$PLUGIN_DIR/skills/speckit-atlas/SKILL.md"
+run sync-plugin 0.2.0
+expect_code "sync-plugin fails when the skill has no pin" 1
+
+plugin_tree
+rm "$PLUGIN_DIR"/commands/*.md
+run sync-plugin 0.2.0
+expect_code "sync-plugin fails when there are no commands" 1
+
+plugin_tree
+rm "$MARKETPLACE"
+run sync-plugin 0.2.0
+expect_code "sync-plugin fails when a file is missing" 1
+unset PLUGIN_DIR MARKETPLACE
 
 echo
 if [ "$fails" -eq 0 ]; then

@@ -6,6 +6,8 @@ dist/cli.js.map
 .vscode/**
 .github/**
 .claude/**
+claude-plugin/**
+.claude-plugin/**
 scripts/**
 packages/**
 docs/**

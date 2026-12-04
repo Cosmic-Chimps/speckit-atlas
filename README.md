@@ -38,6 +38,14 @@ Claude Desktop):
 npm i -g @cosmic-chimps/speckit-atlas   # installs `speckit-atlas` and `speckit-atlas-mcp`
 ```
 
+For Claude Code, one plugin adds the MCP server, a skill with the usage rules and two slash
+commands (`/atlas-check`, `/atlas-fix-status`):
+
+```text
+/plugin marketplace add Cosmic-Chimps/speckit-atlas
+/plugin install speckit-atlas@cosmic-chimps
+```
+
 ## Documentation
 
 Everything is at <https://cosmic-chimps.github.io/speckit-atlas/>:
@@ -49,6 +57,7 @@ Everything is at <https://cosmic-chimps.github.io/speckit-atlas/>:
 - [The command line](https://cosmic-chimps.github.io/speckit-atlas/agents/cli/)
 - [The MCP server](https://cosmic-chimps.github.io/speckit-atlas/agents/mcp/), including how to
   connect Claude Code, Cursor and Claude Desktop
+- [Claude Code plugin](https://cosmic-chimps.github.io/speckit-atlas/agents/claude-code-plugin/)
 - [Settings and commands](https://cosmic-chimps.github.io/speckit-atlas/reference/settings/)
 - [Release notes](https://cosmic-chimps.github.io/speckit-atlas/release-notes/)
 

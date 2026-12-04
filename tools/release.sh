@@ -13,9 +13,14 @@
 #   tools/release.sh commit VERSION     stage CHANGELOG.md and changelog.d/ (deletions included) and
 #                                       commit what is staged as "chore(release): VERSION"
 #   tools/release.sh check              fail on a bad file in changelog.d/ or an Unreleased section
+#   tools/release.sh sync-plugin VERSION  set VERSION in the Claude Code plugin: plugin.json, the
+#                                       plugin's entry in the marketplace, and every @VERSION pin of
+#                                       the npm package (.mcp.json, the skill, the commands)
 #
 #   CHANGELOG       path of the changelog (default: CHANGELOG.md at the repository root)
 #   CHANGELOG_DIR   the notes directory (default: changelog.d at the repository root)
+#   PLUGIN_DIR      the Claude Code plugin (default: claude-plugin at the repository root)
+#   MARKETPLACE     its marketplace file (default: .claude-plugin/marketplace.json at the root)
 #
 # Notes are not written in CHANGELOG.md. Each change adds one file in changelog.d/ (its README.md says
 # how; the README is never gathered), so two branches never edit the same lines, and a branch merged or
@@ -55,6 +60,14 @@
 # brings it back when merged. It reads only the notes and that one rule: the headings of released
 # sections (for instance "### Added (graph model)") are never checked.
 #
+# sync-plugin is what the release workflow runs after "npm version": the plugin runs the npm package
+# of the same version (npx -y -p @cosmic-chimps/speckit-atlas@VERSION), in .mcp.json and in the npx
+# fallback of the skill and the commands, so its version strings move with package.json. It edits
+# those lines in place, so the files keep their formatting (CI's prettier check), and fails, changing
+# nothing, when a file does not hold the string it must change (every command, the skill and
+# .mcp.json need a pin). test/contracts/claude-plugin.test.ts fails when package.json, plugin.json,
+# the marketplace entry or any pin disagree, or a package name in the plugin has no pin.
+#
 # tools/changelog-test.sh tests all of these commands.
 set -euo pipefail
 
@@ -64,11 +77,13 @@ export LC_COLLATE=C
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 changelog="${CHANGELOG:-$root/CHANGELOG.md}"
 fragdir="${CHANGELOG_DIR:-$root/changelog.d}"
+plugindir="${PLUGIN_DIR:-$root/claude-plugin}"
+marketplace="${MARKETPLACE:-$root/.claude-plugin/marketplace.json}"
 
 kinds="Added Changed Fixed Security Upgrade"
 
 usage() {
-  echo "usage: tools/release.sh notes VERSION | issues VERSION | unreleased | prepare VERSION | commit VERSION | check" >&2
+  echo "usage: tools/release.sh notes VERSION | issues VERSION | unreleased | prepare VERSION | commit VERSION | check | sync-plugin VERSION" >&2
   exit 2
 }
 
@@ -257,6 +272,60 @@ commit_release() {
   echo "release: committed chore(release): $version"
 }
 
+# Applies the sed -E expression to FILE and checks, with the grep -E pattern, that the result holds
+# VERSION, so a file that lost its string fails the release instead of shipping a stale pin.
+set_version() { # FILE SED_EXPR GREP_ERE VERSION
+  local file="$1" expr="$2" check="$3" version="$4" tmp
+  [ -f "$file" ] || { echo "release: $file not found" >&2; exit 1; }
+  tmp="$(mktemp)"
+  sed -E "$expr" "$file" >"$tmp"
+  if ! grep -Eq "$check" "$tmp"; then
+    rm -f "$tmp"
+    echo "release: $file has no version to set to $version" >&2
+    exit 1
+  fi
+  cat "$tmp" >"$file"
+  rm -f "$tmp"
+}
+
+# The files of the plugin that name the npm package: each must hold at least one @X.Y.Z pin.
+pin_files() {
+  local f
+  printf '%s\n' "$plugindir/.mcp.json" "$plugindir/skills/speckit-atlas/SKILL.md"
+  for f in "$plugindir"/commands/*.md; do
+    [ -f "$f" ] && printf '%s\n' "$f"
+  done
+}
+
+sync_plugin() {
+  local v="$1" f
+  check_version "$v"
+  # Every file is checked before any is written: a failure leaves them all as they were.
+  local pin='@cosmic-chimps/speckit-atlas@[0-9]+\.[0-9]+\.[0-9]+'
+  for f in "$plugindir/.claude-plugin/plugin.json" "$marketplace"; do
+    [ -f "$f" ] || { echo "release: $f not found" >&2; exit 1; }
+    grep -Eq '"version"[[:space:]]*:' "$f" || { echo "release: $f has no version to set to $v" >&2; exit 1; }
+  done
+  compgen -G "$plugindir/commands/*.md" >/dev/null ||
+    { echo "release: $plugindir/commands has no command to pin" >&2; exit 1; }
+  while IFS= read -r f; do
+    [ -f "$f" ] || { echo "release: $f not found" >&2; exit 1; }
+    grep -Eq "$pin" "$f" || { echo "release: $f has no @$v pin to set" >&2; exit 1; }
+  done < <(pin_files)
+  set_version "$plugindir/.claude-plugin/plugin.json" \
+    's/^([[:space:]]*"version"[[:space:]]*:[[:space:]]*")[^"]*(".*)$/\1'"$v"'\2/' \
+    "\"version\"[[:space:]]*:[[:space:]]*\"$v\"" "$v"
+  set_version "$marketplace" \
+    's/^([[:space:]]*"version"[[:space:]]*:[[:space:]]*")[^"]*(".*)$/\1'"$v"'\2/' \
+    "\"version\"[[:space:]]*:[[:space:]]*\"$v\"" "$v"
+  while IFS= read -r f; do
+    set_version "$f" \
+      's#(@cosmic-chimps/speckit-atlas@)[0-9]+\.[0-9]+\.[0-9]+#\1'"$v"'#g' \
+      "@cosmic-chimps/speckit-atlas@$v" "$v"
+  done < <(pin_files)
+  echo "release: Claude Code plugin is version $v"
+}
+
 case "${1:-}" in
 notes)
   [ $# -eq 2 ] || usage
@@ -281,6 +350,10 @@ commit)
 check)
   [ $# -eq 1 ] || usage
   check
+  ;;
+sync-plugin)
+  [ $# -eq 2 ] || usage
+  sync_plugin "$2"
   ;;
 *) usage ;;
 esac

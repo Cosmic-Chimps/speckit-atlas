@@ -26,6 +26,12 @@ Installing the [extension](../install.md) is enough. It tells the editor about i
 server, one server per workspace folder, each scoped to its own folder. The tools show up for
 in-editor agents with no `npm install` and no configuration. This needs VS Code 1.101 or newer.
 
+### Claude Code: the plugin
+
+For Claude Code, the [Claude Code plugin](./claude-code-plugin.md) is one install that adds this
+server, a skill with the usage rules and two slash commands, with no `claude mcp add` and nothing to
+copy into `CLAUDE.md`.
+
 ### Claude Code, Cursor, Claude Desktop and other agents
 
 Agents that keep their own MCP configuration do not read VS Code's list, so they need a

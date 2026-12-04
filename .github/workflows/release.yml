@@ -148,6 +148,17 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: npm version "$VERSION" --no-git-tag-version --allow-same-version
 
+      # The Claude Code plugin (claude-plugin/ and the marketplace at .claude-plugin/) follows the
+      # package: plugin.json, the marketplace entry and every @X.Y.Z pin of the npm package (.mcp.json, the
+      # skill and the commands).
+      # The pin names a version npm only gets a minute later (the npm job), so the plugin installed
+      # from main fails to start for that minute. test/contracts/claude-plugin.test.ts holds the
+      # four versions together.
+      - name: Set the Claude Code plugin version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: tools/release.sh sync-plugin "$VERSION"
+
       # The release's notes are its CHANGELOG.md section.
       - name: Write the release notes
         env:
@@ -191,8 +202,8 @@ jobs:
 
       # Only now, with everything built and verified, commit and tag. The release commit holds the new
       # changelog section, the deleted fragments (or the next release would gather them again) and
-      # the version bump: package.json and package-lock.json are staged first, tools/release.sh
-      # commit stages CHANGELOG.md and changelog.d/ and commits what is staged.
+      # the version bump: package.json, package-lock.json and the plugin's files are staged
+      # first, tools/release.sh commit stages CHANGELOG.md and changelog.d/ and commits what is staged.
       - name: Commit and tag
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -200,7 +211,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
+          git add package.json package-lock.json claude-plugin .claude-plugin/marketplace.json
           tools/release.sh commit "$VERSION"
           if [ "$(git log -1 --format=%s)" != "chore(release): $VERSION" ]; then
             echo "::error::The release commit wasn't made."

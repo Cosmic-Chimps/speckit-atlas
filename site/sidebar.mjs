@@ -27,6 +27,7 @@ export const sidebar = [
     items: [
       { label: "The command line", slug: "agents/cli" },
       { label: "The MCP server", slug: "agents/mcp" },
+      { label: "Claude Code plugin", slug: "agents/claude-code-plugin" },
     ],
   },
   {
