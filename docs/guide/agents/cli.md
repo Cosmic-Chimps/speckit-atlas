@@ -1,10 +1,10 @@
 # The command line
 
 `speckit-atlas` answers questions about your specs from a terminal or a CI job, with no editor.
-It reads the repository, builds the same graph the [map](./map.md) shows, and prints the answer. It
+It reads the repository, builds the same graph the [map](../editor/map.md) shows, and prints the answer. It
 never writes to the repository and makes no network calls.
 
-[Install](./install.md) it with `npm i -g @cosmic-chimps/speckit-atlas`.
+[Install](../install.md) it with `npm i -g @cosmic-chimps/speckit-atlas`.
 
 ## Commands
 
@@ -38,7 +38,7 @@ speckit-atlas fix-status | git apply            # fix Status lines; Atlas prints
 | `--format json\|text` | The output format. Default: `json`.                 |
 | `--rule <rules>`      | The rule(s) for `check`. Default: `no-orphans`.     |
 
-Heuristic flags choose which [kinds of relationship](./relationships.md#the-relationship-kinds)
+Heuristic flags choose which [kinds of relationship](../editor/relationships.md#the-relationship-kinds)
 count:
 
 | Flag                   | Effect                                                             |
@@ -55,7 +55,7 @@ are also accepted; they are already on, so they change nothing.
 
 Links are always on. `--bare-numbers` is opt-in on the command line and in the MCP server, but
 on by default on the map. The reason is on
-[How relationships are detected](./relationships.md#the-relationship-kinds).
+[How relationships are detected](../editor/relationships.md#the-relationship-kinds).
 
 ## Output
 
@@ -113,7 +113,7 @@ It exits 1, and lists the violating specs, when a rule fails. It exits 0 when no
 
 `--rule` takes one rule, a comma-separated list, or `all`, which runs every rule except
 `no-orphans` (being unlinked is often fine). The status rules are explained on
-[Spec status](./spec-status.md). A rule name it does not know, anywhere in the list, is a usage
+[Spec status](../editor/spec-status.md). A rule name it does not know, anywhere in the list, is a usage
 error: it prints `Unknown rule "<name>". Known rules: no-orphans, status-present,
 status-matches-tasks, unique-numbers, has-tasks, all` to stderr and exits 2, so a typo in a CI job
 fails instead of passing. Other usage errors, such as a missing `<spec-id>` or `<path>`, also exit 2. Nothing else produces a non-zero exit.
@@ -135,5 +135,5 @@ speckit-atlas fix-status 014-view-graph-json 015-foo    # only these specs
 
 Standard output carries only the diff (paths relative to `--root`), and is empty when nothing needs
 fixing. The summary, and the specs Atlas will not change (`Completed` ones, and those with no spec
-file), go to standard error. It never writes `Completed`. See [Spec status](./spec-status.md) for
+file), go to standard error. It never writes `Completed`. See [Spec status](../editor/spec-status.md) for
 the model and every case. An unknown spec id exits 2.

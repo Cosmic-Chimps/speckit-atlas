@@ -8,20 +8,24 @@
 // missing (unless it runs with --allow-missing, for local drafts) and when a
 // page here is not in sidebar.mjs, or the other way round.
 //
-// Files that are not listed here are not pages: a link to one goes to GitHub.
+// The tree mirrors the sidebar and the address: docs/guide/<section>/<page>.md is the slug
+// <section>/<page>. Files that are not listed here are not pages (docs/dev/, docs/README.md,
+// specs/): a link to one goes to GitHub.
 export const pages = [
   // Start
-  ["index", "docs/index.md"],
-  ["install", "docs/install.md"],
+  ["index", "docs/guide/index.md"],
+  ["install", "docs/guide/install.md"],
 
   // In the editor
-  ["map", "docs/map.md"],
-  ["relationships", "docs/relationships.md"],
-  ["spec-status", "docs/spec-status.md"],
+  ["editor/map", "docs/guide/editor/map.md"],
+  ["editor/relationships", "docs/guide/editor/relationships.md"],
+  ["editor/spec-status", "docs/guide/editor/spec-status.md"],
 
   // For agents and CI
-  ["cli", "docs/cli.md"],
-  ["mcp", "docs/mcp.md"],
+  ["agents/cli", "docs/guide/agents/cli.md"],
+  ["agents/mcp", "docs/guide/agents/mcp.md"],
 
+  // Reference
+  ["reference/settings", "docs/guide/reference/settings.md"],
   ["release-notes", "CHANGELOG.md", { title: "Release notes" }],
 ];

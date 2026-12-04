@@ -2,7 +2,7 @@
 
 Every spec has a `**Status**:` line. Atlas checks that line against the spec's `tasks.md`, so the
 status you read is the status the work is in, and it can print the one-line fix when they disagree.
-This page is about the [command line](./cli.md); the [MCP server](./mcp.md) runs the same checks
+This page is about the [command line](../agents/cli.md); the [MCP server](../agents/mcp.md) runs the same checks
 and, like the CLI, never changes a file.
 
 ## The model
@@ -49,7 +49,7 @@ it.
 
 ## The rules
 
-Run them with [`speckit-atlas check`](./cli.md#use-it-in-ci), or the `atlas_check` MCP tool.
+Run them with [`speckit-atlas check`](../agents/cli.md#use-it-in-ci), or the `atlas_check` MCP tool.
 `--rule all` runs the four below; `no-orphans` stays separate because being unlinked is often fine.
 
 | Rule                   | A spec fails when                                                                                                                               |

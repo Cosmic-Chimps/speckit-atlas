@@ -41,6 +41,14 @@ src/webview/     renderer; receives MapViewModel via postMessage
 media/  test/  fixtures/
 ```
 
+## Docs
+
+- User docs live in `docs/guide/<section>/` and mirror the site sidebar and URL (`editor/`,
+  `agents/`, `reference/`); `site/pages.mjs` + `site/sidebar.mjs` publish them (see `docs/README.md`).
+- `docs/dev/` (architecture, develop, release) and `specs/` are **not** published.
+- A feature that changes what users see or do updates its guide page **in the same branch**; the
+  `speckit-atlas-docs` agent (`.claude/agents/speckit-atlas-docs.md`) writes it. No images yet.
+
 ## Features
 
 - `001-extension-scaffold` — **done**: installable skeleton, lazy activation, one

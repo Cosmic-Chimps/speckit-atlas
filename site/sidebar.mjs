@@ -17,21 +17,24 @@ export const sidebar = [
   {
     label: "In the editor",
     items: [
-      { label: "The map", slug: "map" },
-      { label: "How relationships are detected", slug: "relationships" },
-      { label: "Spec status", slug: "spec-status" },
+      { label: "The map", slug: "editor/map" },
+      { label: "How relationships are detected", slug: "editor/relationships" },
+      { label: "Spec status", slug: "editor/spec-status" },
     ],
   },
   {
     label: "For agents and CI",
     items: [
-      { label: "The command line", slug: "cli" },
-      { label: "The MCP server", slug: "mcp" },
+      { label: "The command line", slug: "agents/cli" },
+      { label: "The MCP server", slug: "agents/mcp" },
     ],
   },
   {
     label: "Reference",
-    items: [{ label: "Release notes", slug: "release-notes" }],
+    items: [
+      { label: "Settings and commands", slug: "reference/settings" },
+      { label: "Release notes", slug: "release-notes" },
+    ],
   },
 ];
 

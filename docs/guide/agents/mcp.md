@@ -1,13 +1,17 @@
 # The MCP server
 
 `speckit-atlas-mcp` is a local [MCP](https://modelcontextprotocol.io) server. It gives an AI
-agent the same answers as the [command line](./cli.md), as six tools. With it connected, an agent
+agent the same answers as the [command line](./cli.md), as six read-only tools. With it connected, an agent
 can answer from the actual repository instead of from whatever you paste into the chat. You can
 ask things like:
 
 - "What depends on `004-agent-query-surface`?"
 - "Which specs are orphaned?"
 - "What is the implementation status across the project?"
+
+It is most useful before you edit a spec, during code review, and when you meet an unfamiliar
+Spec Kit repository: the agent can plan a change, or spot a spec nothing links to, with real
+dependency and status data.
 
 The server is read-only and offline: it reads your specs with plain file reads and talks to the
 agent over stdio, with no network and no telemetry.
@@ -18,7 +22,7 @@ Pick the case that matches your agent.
 
 ### VS Code's built-in agent: nothing to do
 
-Installing the [extension](./install.md) is enough. It tells the editor about its bundled MCP
+Installing the [extension](../install.md) is enough. It tells the editor about its bundled MCP
 server, one server per workspace folder, each scoped to its own folder. The tools show up for
 in-editor agents with no `npm install` and no configuration. This needs VS Code 1.101 or newer.
 
@@ -39,10 +43,13 @@ up MCP for your agent**, then pick your client:
 
 The registration is copied to your clipboard and shown on screen, scoped to the workspace (in a
 multi-root workspace you choose the folder). **The extension writes nothing**: you apply the
-snippet yourself. It points at the standalone `speckit-atlas-mcp` when that is installed, and at
-the extension's own bundled server otherwise, so it works with nothing else installed.
+snippet yourself. The registration points at the extension's own bundled server, so it works with
+nothing else installed. The tab it opens also shows the same registration for the standalone
+`speckit-atlas-mcp`, for when you installed the [npm package](../install.md#the-npm-package).
+Paths with spaces are quoted correctly, and running the command again is safe: it only generates
+the text again.
 
-**Or do it by hand.** With the [npm package](./install.md#the-npm-package) installed, for Claude
+**Or do it by hand.** With the [npm package](../install.md#the-npm-package) installed, for Claude
 Code:
 
 ```bash
@@ -82,7 +89,7 @@ For a client that takes a JSON block, the same server looks like this:
 `specId` and `path` are required. `path` is relative to the workspace root. Every tool accepts an
 optional `root`, which overrides the server's own.
 
-`options` toggles the [relationship kinds](./relationships.md#the-relationship-kinds) for that
+`options` toggles the [relationship kinds](../editor/relationships.md#the-relationship-kinds) for that
 call: `slugMentions`, `sharedEntities`, `bareNumbers` and `specToCode`, each a boolean.
 `bareNumbers` is the risky tier and is **off** unless you set it to `true`. The other three are on
 unless you set them to `false`. `specToCode: false` drops the source-file references, so
@@ -97,7 +104,7 @@ Each tool returns the same versioned JSON envelope as the command line, for the 
 - `atlas_check` does not stop the server. An agent reads `ok` and decides what to do. `rule` is one
   of `no-orphans`, `status-present`, `status-matches-tasks`, `unique-numbers` and `has-tasks`, a
   comma-separated list of them, or `all` (every rule except `no-orphans`). The status rules are
-  explained on [Spec status](./spec-status.md). Violations read
+  explained on [Spec status](../editor/spec-status.md). Violations read
   `<spec-id>: <what is wrong>; expected <Status>`, and `details` has the same findings as
   objects. An unknown `rule`, anywhere in a list, returns an error result (`isError: true`) with
   the text `Unknown rule "<name>". Known rules: no-orphans, status-present, status-matches-tasks,

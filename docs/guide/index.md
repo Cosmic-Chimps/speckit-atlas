@@ -9,17 +9,18 @@ any extra metadata.
 ## Three ways to use it
 
 - **A map in VS Code.** The extension draws your specs as a graph you can filter, search and
-  focus on one spec at a time. See [The map](./map.md).
+  focus on one spec at a time. See [The map](./editor/map.md).
 - **A command line.** `speckit-atlas` answers the same questions from a terminal or a CI job:
   what depends on this spec, which specs are orphaned, what is the status across the project.
-  See [The command line](./cli.md).
+  See [The command line](./agents/cli.md).
 - **An MCP server for AI agents.** `speckit-atlas-mcp` gives an agent the same answers as tools,
   so it can reason about your specs from the repository instead of from whatever you paste into
-  the chat. See [The MCP server](./mcp.md).
+  the chat. See [The MCP server](./agents/mcp.md).
 
 All three read the same model and agree with each other. How an edge between two specs gets
 drawn, and how much to trust it, is explained in
-[How relationships are detected](./relationships.md).
+[How relationships are detected](./editor/relationships.md). How a spec's `**Status**:` line is
+checked against its tasks is explained in [Spec status](./editor/spec-status.md).
 
 ## What you can rely on
 
@@ -34,4 +35,5 @@ drawn, and how much to trust it, is explained in
 
 ## Next
 
-[Install](./install.md) the extension, the npm package, or both.
+[Install](./install.md) the extension, the npm package, or both. Every command and setting the
+extension adds is listed in [Settings and commands](./reference/settings.md).
