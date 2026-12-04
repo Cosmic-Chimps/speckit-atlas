@@ -59,6 +59,30 @@ The two commands run the `speckit-atlas` command line. If it is not installed, t
 server, so nothing else is needed and both run the same Atlas.
 To have the command line permanently, see [Install](../install.md#the-npm-package).
 
+## Status hook
+
+When Claude edits a spec's `tasks.md` or its spec file (`spec.md`, or `<name>.spec.md`), the plugin checks that spec's `**Status**:`
+line against its tasks, with the [`status-matches-tasks`](../editor/spec-status.md#the-rules) rule.
+If they disagree, both you and Claude see a warning that says what is wrong, what the status should
+be, and how to get the fix: `speckit-atlas fix-status <spec-id>`, or `/atlas-fix-status`. Claude
+then updates the line in the same commit that ticks the tasks, as the skill asks.
+
+- It never blocks an edit and never writes a file. Edits to any other file do nothing (a
+  `<name>.tasks.md`, or a file in a subfolder such as `contracts/`), and it checks only the spec
+  that was edited.
+- **It needs the `speckit-atlas` command line installed globally**, and does nothing without it.
+  Install it with `npm i -g @cosmic-chimps/speckit-atlas` (see
+  [Install](../install.md#the-npm-package)). The hook never downloads anything with `npx`, because
+  a download in the middle of an edit is not acceptable. Node must be installed, which the command
+  line already needs.
+- It looks at the project folder you started Claude Code in, and gives up after a few seconds if
+  the command line hangs.
+
+To turn it off, uninstall the global command line (the hook then does nothing), set
+`"disableAllHooks": true` in your Claude Code settings (this turns off every hook, not only this
+one), or disable the plugin with `claude plugin disable speckit-atlas@cosmic-chimps`, which also
+removes the server, the skill and the commands.
+
 ## Set it up for a whole repository
 
 To give everyone who works in a repository the plugin without asking them to run the commands,
