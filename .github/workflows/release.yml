@@ -15,19 +15,30 @@ run-name: Release ${{ inputs.version }}
 #                   tag vX.Y.Z, push main and the tag together, create the GitHub release (both files
 #                   attached), close the issues the notes name.
 #   3. npm          publish the tarball with provenance (trusted publishing, OIDC; no token).
-#   4. marketplace  VS Code Marketplace, then Open VSX (skipped with marketplace = false).
+#   4. marketplace  VS Code Marketplace (trusted publishing, OIDC; no token), then Open VSX (token).
+#                   Skipped with marketplace = false.
 #
 # npm and marketplace are separate jobs so a failure in one can be re-run ("Re-run failed jobs")
 # without releasing again. The marketplace job uses --skip-duplicate on both stores, so re-running it
 # after the Marketplace publish succeeded and Open VSX failed finishes Open VSX.
 #
+# STORES ONLY (stores_only = true): publishes the EXISTING release vX.Y.Z to the two stores and does
+# nothing else (no test, no commit, no tag, no npm). For when a release is out but a store publish
+# failed and "Re-run failed jobs" can't fix it, because a re-run uses the workflow file of the
+# original run (e.g. a release made before this workflow switched to OIDC). It downloads the .vsix
+# from the GitHub release and checks its build attestation before publishing it.
+#
 # ONE-TIME SETUP (by hand, in the GitHub and registry settings; nothing here can do it):
 #   - Create the environment "marketplace" (Settings > Environments) with the required reviewer
-#     jjchiw. The marketplace job waits for that approval before it can read the tokens.
-#   - VSCE_PAT and OVSX_PAT are ENVIRONMENT secrets of "marketplace". Move them there, then delete
-#     the repository-level copies. No other job in this workflow may reference them.
-#   - Check both tokens' expiry dates. An Azure DevOps PAT (VSCE_PAT) lasts at most a year; a
-#     release fails at the marketplace job when it has expired.
+#     jjchiw. The marketplace job waits for that approval before it can publish.
+#   - VS Code Marketplace trusted publishing: on the publisher's page (marketplace.visualstudio.com/
+#     manage > CosmicChimps > Trusted Publishing) a policy with provider GitHub Actions, owner
+#     Cosmic-Chimps, repository speckit-atlas, workflow release.yml, environment marketplace. The
+#     environment is what keeps every other job (and every other workflow) from getting a
+#     Marketplace credential, so keep it in the policy. No VSCE_PAT is used; delete that secret.
+#   - OVSX_PAT is an ENVIRONMENT secret of "marketplace", not a repository secret. No other job in
+#     this workflow may reference it. Check its expiry date: a release fails at the Open VSX step
+#     when it has expired.
 #   - npm trusted publishing: after the first (manual) publish of @cosmic-chimps/speckit-atlas, add a
 #     trusted publisher for this repository on npmjs.com (package Settings > Trusted Publisher >
 #     GitHub Actions): workflow filename "release.yml", no environment. No NPM_TOKEN is used.
@@ -44,6 +55,10 @@ on:
         description: "Also publish to the VS Code Marketplace and Open VSX"
         type: boolean
         default: true
+      stores_only:
+        description: "Stores only: publish the EXISTING release vX.Y.Z to the Marketplace and Open VSX, nothing else"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -57,10 +72,12 @@ jobs:
   # The same gate as a pull request (type-check, lint, format, core tests, size, integration), so
   # nothing is committed, tagged or built from a commit that fails it.
   test:
+    if: ${{ !inputs.stores_only }}
     uses: ./.github/workflows/ci.yml
 
   release:
     needs: test
+    if: ${{ !inputs.stores_only }}
     runs-on: ubuntu-latest
     permissions:
       contents: write # push the release commit and the tag, create the release
@@ -275,47 +292,89 @@ jobs:
           echo "Publishing @cosmic-chimps/speckit-atlas@$VERSION to npm"
           npm publish "./npm-artifact/cosmic-chimps-speckit-atlas-$VERSION.tgz" --provenance --access public
 
-  # VS Code Marketplace, then Open VSX, from the .vsix the release job built and attested. VSCE_PAT
-  # and OVSX_PAT are ENVIRONMENT secrets of "marketplace" (not repository secrets); no other job
-  # reads them. The environment's required reviewer approves before this job starts.
+  # VS Code Marketplace, then Open VSX, from the .vsix the release job built and attested (or, with
+  # stores_only, the one attached to the existing GitHub release). The environment's required
+  # reviewer approves before this job starts.
+  #
+  # Marketplace: trusted publishing. vsce --oidc asks GitHub for an OIDC token (audience
+  # marketplace.visualstudio.com) and exchanges it for a Marketplace credential that lasts minutes.
+  # The publisher's policy accepts only this repository, release.yml and the environment
+  # "marketplace", so no other job can get one. Open VSX has no trusted publishing: OVSX_PAT is an
+  # ENVIRONMENT secret of "marketplace", set on its publish step only.
   #
   # Re-runnable on its own: --skip-duplicate makes a store that already has this version a no-op, so
   # if the Marketplace publish succeeded and Open VSX failed, re-running finishes Open VSX.
   #
-  # vsce comes from the repository's lockfile (checkout + npm ci at the release tag, the same
-  # version that built the .vsix), not an unpinned npx download: the token is only ever given to
-  # code whose integrity hash is in package-lock.json, and there is no second version to keep in
-  # step. The tokens are set on the publish steps only, so npm ci's install scripts never see them.
-  # ovsx is not a dependency of the repository, so it is pinned here to a concrete version.
+  # vsce comes from the repository's lockfile (checkout of the dispatched commit + npm ci), not an
+  # unpinned npx download, so only code whose integrity hash is in package-lock.json can publish.
+  # id-token: write is job-wide (GitHub can't scope it to one step), so npm ci runs with
+  # --ignore-scripts: no dependency's install script runs while this job can mint an OIDC token.
+  # Publishing a built .vsix needs no install script. ovsx is not a dependency of the repository, so
+  # it is pinned here to a concrete version.
   marketplace:
     needs: release
-    if: ${{ inputs.marketplace }}
+    # !cancelled(): with stores_only the release job is skipped, and a job whose need was skipped
+    # is skipped too unless its condition says otherwise.
+    if: ${{ !cancelled() && (inputs.stores_only || (inputs.marketplace && needs.release.result == 'success')) }}
     runs-on: ubuntu-latest
     environment: marketplace
     permissions:
       contents: read
-    env:
-      VERSION: ${{ needs.release.outputs.version }}
+      id-token: write # trusted publishing to the VS Code Marketplace
+      attestations: read # stores_only: verify the release's .vsix
     steps:
+      # The version: the release job's, or with stores_only the one typed into Run workflow.
+      - name: Resolve the version
+        id: version
+        env:
+          STORES_ONLY: ${{ inputs.stores_only }}
+          RELEASED: ${{ needs.release.outputs.version }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$STORES_ONLY" = true ]; then
+            version="${INPUT_VERSION#v}"
+            if ! [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              echo "::error::Version '$INPUT_VERSION' isn't X.Y.Z (a leading v is allowed)."
+              exit 1
+            fi
+          else
+            version="$RELEASED"
+          fi
+          echo "VERSION=$version" >>"$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release.outputs.tag }}
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - run: npm ci --ignore-scripts
+
+      - if: ${{ !inputs.stores_only }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: speckit-atlas-vsix
           path: vsix-artifact
 
-      - name: Publish to the VS Code Marketplace
+      # stores_only: the .vsix attached to the GitHub release vX.Y.Z, published only if its
+      # attestation says release.yml in this repository built it, and it carries that version.
+      - name: Download and verify the released .vsix
+        if: ${{ inputs.stores_only }}
         env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "Publishing speckit-atlas $VERSION to the VS Code Marketplace"
-          npx --no-install @vscode/vsce publish --skip-duplicate --packagePath "vsix-artifact/speckit-atlas-$VERSION.vsix"
+          vsix="vsix-artifact/speckit-atlas-$VERSION.vsix"
+          gh release download "v$VERSION" -R "$GITHUB_REPOSITORY" -p "speckit-atlas-$VERSION.vsix" -D vsix-artifact
+          gh attestation verify "$vsix" -R "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          got="$(unzip -p "$vsix" extension/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
+          [ "$got" = "$VERSION" ] || { echo "::error::$vsix carries version $got, not $VERSION."; exit 1; }
+
+      - name: Publish to the VS Code Marketplace
+        run: |
+          echo "Publishing speckit-atlas $VERSION to the VS Code Marketplace (trusted publishing)"
+          npx --no-install @vscode/vsce publish --oidc --skip-duplicate --packagePath "vsix-artifact/speckit-atlas-$VERSION.vsix"
 
       - name: Publish to Open VSX
         env:
