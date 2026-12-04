@@ -149,7 +149,7 @@
     "package": "vsce package"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.13.0",
+    "@modelcontextprotocol/sdk": "^1.32.0",
     "cytoscape": "^3.30.0"
   },
   "devDependencies": {
