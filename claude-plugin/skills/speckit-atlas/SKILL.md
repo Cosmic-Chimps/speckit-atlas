@@ -37,6 +37,6 @@ Every spec has a `**Status**:` line: `Draft`, `In progress`, `Held`, `Implemente
 - Check: `speckit-atlas check --rule all` (exit 1 on a violation).
 - Fix: `speckit-atlas fix-status | git apply`. Atlas only prints the diff and never writes; you
   apply it.
-- No CLI installed: `npx -y -p @cosmic-chimps/speckit-atlas@0.1.3 speckit-atlas check --rule all` does
+- No CLI installed: `npx -y -p @cosmic-chimps/speckit-atlas@0.1.4 speckit-atlas check --rule all` does
   the same.
 - The commands `/atlas-check` and `/atlas-fix-status` run these for you.
