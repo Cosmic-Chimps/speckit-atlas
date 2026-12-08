@@ -37,13 +37,15 @@ run-name: Release ${{ inputs.version }}
 #     Cosmic-Chimps, repository speckit-atlas, workflow release.yml, environment marketplace. The
 #     environment is what keeps every other job (and every other workflow) from getting a
 #     Marketplace credential, so keep it in the policy. No VSCE_PAT is used.
-#   - OVSX_PAT is an ENVIRONMENT secret of "marketplace", not a repository secret. No other job in
-#     this workflow may reference it. Check its expiry date: a release fails at the Open VSX step
-#     when it has expired.
+#   - Open VSX trusted publishing: on open-vsx.org (Settings > Trusted Publishers) a trusted
+#     publisher for namespace CosmicChimps, extension speckit-atlas, provider GitHub, repository
+#     Cosmic-Chimps/speckit-atlas, workflow release.yml, environment marketplace. As for the
+#     Marketplace, the environment keeps every other job from getting an Open VSX credential, so keep
+#     it in the registration. No OVSX_PAT is used.
 #   - npm trusted publishing: after the first (manual) publish of @cosmic-chimps/speckit-atlas, add a
 #     trusted publisher for this repository on npmjs.com (package Settings > Trusted Publisher >
 #     GitHub Actions): workflow filename "release.yml", no environment. No NPM_TOKEN is used.
-#   - Branch ruleset "main protect" on refs/heads/main: a pull request with 1 approval, no
+#   - Branch ruleset "main protect" on refs/heads/main: a pull request (no required approvals), no
 #     force-push, no deletion. Its ONLY bypass is the deploy key (DeployKey, always), so the release
 #     commit can be pushed straight to main and nothing else can push there without a review.
 #   - Tag ruleset on v*: no update, no deletion, no force-push (creating a tag is allowed). A tag
@@ -371,8 +373,13 @@ jobs:
   # Marketplace: trusted publishing. vsce --oidc asks GitHub for an OIDC token (audience
   # marketplace.visualstudio.com) and exchanges it for a Marketplace credential that lasts minutes.
   # The publisher's policy accepts only this repository, release.yml and the environment
-  # "marketplace", so no other job can get one. Open VSX has no trusted publishing: OVSX_PAT is an
-  # ENVIRONMENT secret of "marketplace", set on its publish step only.
+  # "marketplace", so no other job can get one.
+  #
+  # Open VSX: trusted publishing too. ovsx --trusted-publishing asks GitHub for an OIDC token
+  # (audience: what open-vsx.org reports, by default its URL) and exchanges it for a short-lived
+  # publish token. The registration on open-vsx.org accepts only this repository, release.yml and
+  # the environment "marketplace". The flag is explicit, so a missing or wrong registration fails
+  # the step instead of falling back to a token.
   #
   # Re-runnable on its own: --skip-duplicate makes a store that already has this version a no-op, so
   # if the Marketplace publish succeeded and Open VSX failed, re-running finishes Open VSX.
@@ -392,7 +399,7 @@ jobs:
     environment: marketplace
     permissions:
       contents: read
-      id-token: write # trusted publishing to the VS Code Marketplace
+      id-token: write # trusted publishing to the VS Code Marketplace and Open VSX
       attestations: read # stores_only: verify the release's .vsix
     steps:
       # The version: the release job's, or with stores_only the one typed into Run workflow.
@@ -449,8 +456,6 @@ jobs:
           npx --no-install @vscode/vsce publish --oidc --skip-duplicate --packagePath "vsix-artifact/speckit-atlas-$VERSION.vsix"
 
       - name: Publish to Open VSX
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: |
-          echo "Publishing speckit-atlas $VERSION to Open VSX"
-          npx --yes ovsx@1.4.0 publish --skip-duplicate "vsix-artifact/speckit-atlas-$VERSION.vsix" --pat "$OVSX_PAT"
+          echo "Publishing speckit-atlas $VERSION to Open VSX (trusted publishing)"
+          npx --yes ovsx@1.4.0 publish --trusted-publishing --skip-duplicate "vsix-artifact/speckit-atlas-$VERSION.vsix"

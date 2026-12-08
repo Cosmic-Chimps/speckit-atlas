@@ -28,9 +28,9 @@ Actions, Release, Run workflow, version `X.Y.Z`. It:
    Open VSX (the last two are skipped when the `marketplace` input is off).
 
 The npm and marketplace jobs are separate, so a failure in one can be re-run without releasing
-again. npm and the VS Code Marketplace use trusted publishing (OIDC, no token); Open VSX uses the
-`OVSX_PAT` secret of the `marketplace` environment. The workflow's header comment lists the
-one-time setup.
+again. npm, the VS Code Marketplace and Open VSX all use trusted publishing (OIDC, no stored
+token); the two stores accept only the `marketplace` environment. The workflow's header comment
+lists the one-time setup.
 
 ### How the release pushes to `main`
 
