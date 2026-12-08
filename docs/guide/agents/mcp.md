@@ -93,7 +93,9 @@ For a client that takes a JSON block, the same server looks like this:
 | `atlas_check`              | `rule?`, `projectId?`, `options?`, `root?`  | Evaluates rules (default `no-orphans`) and returns `{ ok, violations, details }`.                  |
 
 `specId` and `path` are required. `path` is relative to the workspace root. Every tool accepts an
-optional `root`, which overrides the server's own.
+optional `root`, which can only narrow the server's own `--root` to a folder inside it (relative to
+it, or an absolute path). A `root` outside the server's `--root`, including one reached through a
+symlink, is refused with a tool error. To read another repository, run a server for it.
 
 `options` toggles the [relationship kinds](../editor/relationships.md#the-relationship-kinds) for that
 call: `slugMentions`, `sharedEntities`, `bareNumbers` and `specToCode`, each a boolean.

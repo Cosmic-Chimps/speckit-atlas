@@ -4,6 +4,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { KNOWN_CHECK_RULES, resolveCheckRules, unknownRuleMessage } from "../core/index.js";
 import type { GraphOptions, QueryKind } from "../core/index.js";
+import { confineRoot, serverRootOf } from "../platform/confineRoot.js";
 import { runQuery } from "../platform/runQuery.js";
 
 /**
@@ -16,7 +17,8 @@ const { values } = parseArgs({
   options: { root: { type: "string" } },
   allowPositionals: true,
 });
-const DEFAULT_ROOT = values.root ?? process.cwd();
+// The server only reads this folder (a real path); a per-call `root` may only narrow to inside it.
+const SERVER_ROOT = serverRootOf(values.root ?? process.cwd());
 
 const KNOWN_RULES = KNOWN_CHECK_RULES.join(", ");
 
@@ -38,7 +40,11 @@ const OPTIONS_SCHEMA = {
   },
 } as const;
 const COMMON = {
-  root: { type: "string", description: "Workspace root (default: server root)." },
+  root: {
+    type: "string",
+    description:
+      "A folder inside the server's root, relative to it or absolute (default: the server's root). A root outside the server's root is refused.",
+  },
   projectId: { type: "string", description: "Scope to one project." },
   options: OPTIONS_SCHEMA,
 };
@@ -133,7 +139,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     return { isError: true, content: [{ type: "text", text: `Unknown tool: ${req.params.name}` }] };
   }
   const args = (req.params.arguments ?? {}) as {
-    root?: string;
+    root?: unknown; // untrusted: only a string is a root (see confineRoot)
     projectId?: string | null;
     specId?: string;
     path?: string;
@@ -149,8 +155,12 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
       };
     }
   }
+  const confined = confineRoot(SERVER_ROOT, args.root);
+  if (!confined.ok) {
+    return { isError: true, content: [{ type: "text", text: confined.message }] };
+  }
   const result = runQuery({
-    root: args.root ?? DEFAULT_ROOT,
+    root: confined.root,
     kind: tool.kind,
     specId: args.specId,
     path: args.path,
