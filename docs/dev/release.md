@@ -22,8 +22,8 @@ Actions, Release, Run workflow, version `X.Y.Z`. It:
 1. runs the full CI gate on the commit,
 2. prepares the changelog, bumps the version, and builds and verifies the `.vsix` and the npm
    tarball,
-3. commits `chore(release): X.Y.Z`, tags `vX.Y.Z`, pushes, and creates the GitHub release with both
-   files attached,
+3. commits `chore(release): X.Y.Z`, tags `vX.Y.Z`, pushes both in one atomic push (with the deploy
+   key, see below), and creates the GitHub release with both files attached,
 4. publishes the npm package (`@cosmic-chimps/speckit-atlas`), then the VS Code Marketplace and
    Open VSX (the last two are skipped when the `marketplace` input is off).
 
@@ -31,6 +31,27 @@ The npm and marketplace jobs are separate, so a failure in one can be re-run wit
 again. npm and the VS Code Marketplace use trusted publishing (OIDC, no token); Open VSX uses the
 `OVSX_PAT` secret of the `marketplace` environment. The workflow's header comment lists the
 one-time setup.
+
+### How the release pushes to `main`
+
+`main` is protected by the ruleset "main protect" (a pull request with 1 approval, no force-push, no
+deletion), and the **deploy key** "release workflow" is its only bypass. The built-in `GITHUB_TOKEN`
+(read-only by default) can't push there. The `release` job runs in the environment `release`
+(deployment branches: `main` only), which holds the deploy key's private half as the secret
+`RELEASE_DEPLOY_KEY`:
+
+- the job checks out with `persist-credentials: false` and installs with `npm ci --ignore-scripts`,
+  so no push credential and no dependency install script is around while the build runs;
+- only the "Push the commit and the tag" step reads the secret. It writes the key to a private temp
+  dir, pins GitHub's SSH host keys, pushes `HEAD:main` and the tag atomically to the SSH URL, and
+  removes the key when the step ends;
+- the tag ruleset on `v*` forbids updating and deleting tags (creating one is allowed). A pushed tag
+  stays, so a failed release is fixed by releasing the next version, never by retagging. The
+  "Refuse an existing tag" step says so.
+
+A push made with the deploy key starts workflows (one made with the built-in token doesn't), so after
+a release `ci.yml` and `pages.yml` run on the new commit on `main`. If GitHub rotates its SSH host
+keys, update the pinned `known_hosts` in the push step (`gh api meta` lists the current ones).
 
 If a release is out but a store publish failed and re-running the job can't fix it, run the
 workflow again with the same version and **stores_only** on. It publishes the `.vsix` of the

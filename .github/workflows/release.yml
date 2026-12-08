@@ -12,8 +12,9 @@ run-name: Release ${{ inputs.version }}
 #   1. test         the full CI gate (.github/workflows/ci.yml) on the dispatched commit.
 #   2. release      tools/release.sh prepare (changelog.d/ -> CHANGELOG.md), npm version, build the
 #                   .vsix and the npm tarball, verify and attest them, commit "chore(release): X.Y.Z",
-#                   tag vX.Y.Z, push main and the tag together, create the GitHub release (both files
-#                   attached), close the issues the notes name.
+#                   tag vX.Y.Z, push main and the tag together with the deploy key (the only step that
+#                   holds it), create the GitHub release (both files attached), close the issues the
+#                   notes name.
 #   3. npm          publish the tarball with provenance (trusted publishing, OIDC; no token).
 #   4. marketplace  VS Code Marketplace (trusted publishing, OIDC; no token), then Open VSX (token).
 #                   Skipped with marketplace = false.
@@ -35,15 +36,29 @@ run-name: Release ${{ inputs.version }}
 #     manage > CosmicChimps > Trusted Publishing) a policy with provider GitHub Actions, owner
 #     Cosmic-Chimps, repository speckit-atlas, workflow release.yml, environment marketplace. The
 #     environment is what keeps every other job (and every other workflow) from getting a
-#     Marketplace credential, so keep it in the policy. No VSCE_PAT is used; delete that secret.
+#     Marketplace credential, so keep it in the policy. No VSCE_PAT is used.
 #   - OVSX_PAT is an ENVIRONMENT secret of "marketplace", not a repository secret. No other job in
 #     this workflow may reference it. Check its expiry date: a release fails at the Open VSX step
 #     when it has expired.
 #   - npm trusted publishing: after the first (manual) publish of @cosmic-chimps/speckit-atlas, add a
 #     trusted publisher for this repository on npmjs.com (package Settings > Trusted Publisher >
 #     GitHub Actions): workflow filename "release.yml", no environment. No NPM_TOKEN is used.
-#   - Allow github-actions[bot] to push to main (branch protection / ruleset bypass): the release
-#     job pushes the release commit and the tag with the built-in token.
+#   - Branch ruleset "main protect" on refs/heads/main: a pull request with 1 approval, no
+#     force-push, no deletion. Its ONLY bypass is the deploy key (DeployKey, always), so the release
+#     commit can be pushed straight to main and nothing else can push there without a review.
+#   - Tag ruleset on v*: no update, no deletion, no force-push (creating a tag is allowed). A tag
+#     that was pushed can't be moved or removed, so a bad release is fixed by releasing the next
+#     version, never by retagging.
+#   - Deploy key "release workflow" (Settings > Deploy keys), with write access. Its private half is
+#     the secret RELEASE_DEPLOY_KEY of the environment "release" (Settings > Environments), whose
+#     deployment branches are limited to main. The release job is the only job in the "release"
+#     environment, and its "Push the commit and the tag" step is the only step that reads the secret.
+#   - Actions' default workflow permissions are read-only. Each job asks for what it needs.
+#
+# A push made with the deploy key DOES start workflows (unlike one made with the built-in token), so
+# after a release ci.yml and pages.yml run on the push to main. pages.yml also runs when this
+# workflow completes (workflow_run); its concurrency group queues the two runs, so the second one
+# deploys the same site after the first, which is harmless.
 on:
   workflow_dispatch:
     inputs:
@@ -79,16 +94,20 @@ jobs:
     needs: test
     if: ${{ !inputs.stores_only }}
     runs-on: ubuntu-latest
+    # Holds RELEASE_DEPLOY_KEY (an environment secret, deployment branches: main only). Only the
+    # "Push the commit and the tag" step reads it. The built-in token can't push to main (ruleset).
+    environment: release
     permissions:
-      contents: write # push the release commit and the tag, create the release
+      contents: write # create the release (gh release create); pushing to main uses the deploy key
       id-token: write # sign the attestations
       attestations: write
       issues: write # close the issues the release fixes
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
-    # GH_TOKEN is set only on the steps that call gh, so npm ci's install scripts and the build never
-    # see it in their environment.
+    # GH_TOKEN is set only on the steps that call gh, and RELEASE_DEPLOY_KEY only on the push step, so
+    # npm ci and the build never see either, and no push credential is on disk or in git config
+    # until that step (checkout runs with persist-credentials: false).
     steps:
       # The version typed into Run workflow: a leading v is stripped, then it must be X.Y.Z.
       - name: Validate the version and the branch
@@ -111,17 +130,28 @@ jobs:
       # Full history and tags: the tag check below and the push need them. Starts from the commit
       # the test job tested (the dispatched tip of main); if main moves on meanwhile, the atomic
       # push at the end is rejected and nothing is published.
+      # persist-credentials: false leaves no token in .git/config, so nothing the install or the
+      # build runs can push. (checkout's ssh-key input is not used: it would leave the deploy key on
+      # disk for every later step.) The repository is public, so fetching needs no credential.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           fetch-tags: true
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      # --ignore-scripts: no dependency's install script runs in a job that later holds the deploy
+      # key. Only esbuild and @vscode/vsce-sign have one, and neither is needed: esbuild's binary
+      # comes from its platform package (@esbuild/<platform>), the script only verifies it, and
+      # vsce-sign is used for signing/verifying extensions, which `vsce package` doesn't do. The
+      # build, `vsce package` and `npm run pack:npm` were checked on a fresh clone this way.
+      - run: npm ci --ignore-scripts
 
       # A release is never replaced: refuse a version that is already tagged here or on origin.
+      # ls-remote reads the public repository anonymously (origin is checkout's plain https URL, no
+      # credential): exit 0 = the tag exists, 2 = it doesn't, anything else = couldn't ask.
       - name: Refuse an existing tag
         env:
           TAG: ${{ steps.version.outputs.tag }}
@@ -130,10 +160,19 @@ jobs:
             echo "::error::$TAG already exists locally."
             exit 1
           fi
-          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
-            echo "::error::$TAG already exists on origin. Delete it first (git push origin :refs/tags/$TAG) if no release was published from it."
-            exit 1
-          fi
+          status=0
+          git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1 || status=$?
+          case "$status" in
+            0)
+              echo "::error::$TAG already exists on origin. Tags can't be deleted or moved (tag ruleset), so release the next version instead."
+              exit 1
+              ;;
+            2) ;;
+            *)
+              echo "::error::Couldn't list the tags on origin (git ls-remote exited $status)."
+              exit 1
+              ;;
+          esac
 
       # changelog.d/*.md -> "## [X.Y.Z] - <today, UTC>" in CHANGELOG.md, and the files are deleted.
       # Fails, before anything is built, when changelog.d/ has no notes or a note is malformed.
@@ -221,12 +260,34 @@ jobs:
 
       # Main and the tag go up in one atomic push: both or neither. Rejected (nothing published) if
       # main moved since the dispatch.
+      #
+      # The deploy key is the ONLY bypass of the "main protect" ruleset, so this is the only step
+      # that can write to main, and the key lives only for this step: it is written to a private
+      # temp dir that a trap removes when the step ends, and it is dropped from the environment as
+      # soon as it is on disk. Host keys are pinned (GitHub's published SSH keys, `gh api meta`), not
+      # trusted on first use. The push goes to the SSH URL directly; `origin` stays the https URL.
       - name: Push the commit and the tag
         env:
           TAG: ${{ steps.version.outputs.tag }}
-        run: git push --atomic origin HEAD:main "refs/tags/$TAG"
+          RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$(mktemp -d "$RUNNER_TEMP/deploy-key.XXXXXX")"
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$RELEASE_DEPLOY_KEY" >"$dir/key"
+          unset RELEASE_DEPLOY_KEY
+          cat >"$dir/known_hosts" <<'KNOWN_HOSTS'
+          github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+          github.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=
+          github.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9j1aNUkY4Ue1gvwnGLVlOhGeYrnZaMgRK6+PKCUXaDbC7qtbW8gIkhL7aGCsOr/C56SJMy/BCZfxd1nWzAOxSDPgVsmerOBYfNqltV9/hWCqBywINIR+5dIg6JTJ72pcEpEjcYgXkE2YEFXV1JHnsKgbLWNlhScqb2UmyRkQyytRLtL+38TGxkxCflmO+5Z8CSSNY7GidjMIZ7Q4zMjA2n1nGrlTDkzwDCsw+wqFPGQA179cnfGWOWRVruj16z6XyvxvjJwbz0wQZ75XK5tKSb7FNyeIEs4TT4jk+S4dhPeAUC5y+bDYirYgM4GC7uEnztnZyaVWQ7B381AK4Qdrwt51ZqExKbQpTUNn+EjqoTwvqNj4kqx5QUCI0ThS/YkOxJCXmPUWZbhjpCg56i+2aB6CmK2JGhn57K5mj0MNdBXA4/WnwH6XoPWJzK5Nyu2zB3nAZp+S5hpQs+p1vN1/wsjk=
+          KNOWN_HOSTS
+          export GIT_SSH_COMMAND="ssh -i $dir/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$dir/known_hosts -o StrictHostKeyChecking=yes"
+          git push --atomic "git@github.com:${GITHUB_REPOSITORY}.git" HEAD:main "refs/tags/$TAG"
 
       # --generate-notes adds GitHub's list of commits and the compare link after our notes.
+      # --verify-tag: the tag is already on the remote (the push above, atomic with main), so gh
+      # finds it and doesn't create one. This step has only the built-in token, not the deploy key.
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

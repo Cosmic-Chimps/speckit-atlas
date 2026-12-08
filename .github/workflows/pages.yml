@@ -30,11 +30,13 @@ on:
       - "CHANGELOG.md"
       - "site/**"
       - ".github/workflows/pages.yml"
-  # The release commits CHANGELOG.md to main with the job's own token, and a
-  # push made with that token starts no workflow, so the path filter above
-  # never sees it. This runs once the release has finished, with the new
-  # section on main, so the Release notes page follows each release. The name
-  # must match the `name:` of release.yml.
+  # The release pushes its CHANGELOG.md commit to main with a deploy key, and
+  # that push starts the path filter above. This trigger is kept as a second
+  # path: it runs once the release has finished, with the new section on main,
+  # so the Release notes page follows each release even if the push run was
+  # skipped. Both runs share the concurrency group below, so they queue and the
+  # second redeploys the same site. The name must match the `name:` of
+  # release.yml.
   workflow_run:
     workflows: [Release]
     types: [completed]
