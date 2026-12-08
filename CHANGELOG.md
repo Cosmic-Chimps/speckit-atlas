@@ -8,6 +8,16 @@ This file holds released versions only; there is no Unreleased section. New entr
 [`changelog.d/`](changelog.d/README.md), one file per change, and `tools/release.sh prepare X.Y.Z`
 gathers them into a `## [X.Y.Z] - YYYY-MM-DD` section when a release is made.
 
+## [0.1.5] - 2026-12-08
+
+### Security
+
+- **Updated the MCP server's bundled dependencies**: `speckit-atlas-mcp` (and the MCP server the
+  extension offers to your editor) bundles `@modelcontextprotocol/sdk`, `zod` and `fast-uri`. They
+  are now on versions that include published security fixes. Other packages that were updated
+  alongside them (build and test tooling, and the SDK's HTTP-server dependencies) are not part of
+  the shipped CLI or MCP bundles.
+
 ## [0.1.4] - 2026-12-04
 
 ### Added
