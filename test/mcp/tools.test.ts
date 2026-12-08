@@ -274,3 +274,50 @@ test("MCP-10: atlas_check `all` and comma lists return per-rule results; unknown
     assert.match(rule.description ?? "", /all/);
   });
 });
+
+type ToolReply = { isError?: boolean; content: { type: string; text: string }[] };
+
+test("MCP-root: a root outside the server root is refused with a tool error", async () => {
+  await withClient(demo, async (c) => {
+    const res = (await c.callTool({
+      name: "atlas_graph",
+      arguments: { root: malformed },
+    })) as ToolReply;
+    assert.equal(res.isError, true);
+    assert.match(res.content[0].text, /outside this server's root/);
+    assert.throws(() => JSON.parse(res.content[0].text));
+  });
+});
+
+test("MCP-root: '../malformed' (relative escape) is refused", async () => {
+  await withClient(demo, async (c) => {
+    const res = (await c.callTool({
+      name: "atlas_graph",
+      arguments: { root: "../malformed" },
+    })) as ToolReply;
+    assert.equal(res.isError, true);
+    assert.match(res.content[0].text, /outside this server's root/);
+  });
+});
+
+test("MCP-root: '.' and the server root itself still return the envelope", async () => {
+  await withClient(demo, async (c) => {
+    for (const root of [".", demo]) {
+      const res = (await c.callTool({ name: "atlas_graph", arguments: { root } })) as ToolReply;
+      assert.notEqual(res.isError, true);
+      const env = envelope(res);
+      assert.equal(env.kind, "graph");
+      assert.equal((env.data as WorkspaceGraph).projects[0].nodes.length, 3);
+    }
+  });
+});
+
+test("MCP-root: a non-string root is an error, not a crash", async () => {
+  await withClient(demo, async (c) => {
+    const res = (await c.callTool({
+      name: "atlas_graph",
+      arguments: { root: 42 },
+    })) as ToolReply;
+    assert.equal(res.isError, true);
+  });
+});
