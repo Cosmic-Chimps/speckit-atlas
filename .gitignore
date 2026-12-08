@@ -14,3 +14,8 @@ media/*.js.map
 *.log
 .DS_Store
 .vscode-test/
+
+# Spec Kit extension caches and Python bytecode (machine-local, never tracked)
+.specify/extensions/.cache/
+__pycache__/
+*.pyc
